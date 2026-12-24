@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+  discussions: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,13 +18,23 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Read version & build metadata
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}-b${GITHUB_RUN_NUMBER}"
+          APK_NAME="RealMe-${TAG}.apk"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies & build web app
         run: |
@@ -33,9 +47,97 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "../${{ steps.meta.outputs.apk_name }}"
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: RealMe-App-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.meta.outputs.apk_name }}
+
+      - name: Publish GitHub Release with APK
+        id: release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: RealMe APK ${{ steps.meta.outputs.tag }}
+          body: |
+            Automated Android build for **RealMe (QuickBuds Web)**.
+
+            **Download:** Install `${{ steps.meta.outputs.apk_name }}` attached below.
+            **Commit:** `${{ github.sha }}`
+          files: ${{ steps.meta.outputs.apk_name }}
+          make_latest: true
+
+      - name: Post APK update to GitHub Discussions
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          RELEASE_URL: ${{ steps.release.outputs.url }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const tag = process.env.TAG;
+            const version = process.env.VERSION;
+            const apkName = process.env.APK_NAME;
+            const releaseUrl = process.env.RELEASE_URL;
+            const downloadUrl = `https://github.com/${owner}/${repo}/releases/download/${tag}/${apkName}`;
+
+            const repoData = await github.graphql(`
+              query($owner: String!, $repo: String!) {
+                repository(owner: $owner, name: $repo) {
+                  id
+                  hasDiscussionsEnabled
+                  discussionCategories(first: 20) {
+                    nodes { id name slug }
+                  }
+                }
+              }
+            `, { owner, repo });
+
+            const repository = repoData.repository;
+            if (!repository.hasDiscussionsEnabled) {
+              core.warning('GitHub Discussions is disabled in repository settings. Enable it under Settings -> General -> Features -> Discussions to auto-post APK updates.');
+              return;
+            }
+
+            const categories = repository.discussionCategories.nodes;
+            const preferred =
+              categories.find((c) => c.slug === 'announcements') ||
+              categories.find((c) => c.slug === 'general') ||
+              categories[0];
+
+            if (!preferred) {
+              core.warning('No discussion categories found in this repository.');
+              return;
+            }
+
+            const commitMsg = (context.payload.head_commit?.message || 'Manual APK workflow build').split('\n')[0];
+            const title = `APK Update — v${version} (Build #${context.runNumber})`;
+            const body = [
+              `A new Android APK build is ready for **RealMe (QuickBuds Web)**.`,
+              ``,
+              `- **Direct APK download:** [${apkName}](${downloadUrl})`,
+              `- **Release page:** [View release ${tag}](${releaseUrl})`,
+              `- **What changed:** ${commitMsg}`,
+              ``,
+              `> Enable *Install unknown apps* on Android if prompted when installing the APK.`,
+            ].join('\n');
+
+            const res = await github.graphql(`
+              mutation($repoId: ID!, $catId: ID!, $title: String!, $body: String!) {
+                createDiscussion(input: { repositoryId: $repoId, categoryId: $catId, title: $title, body: $body }) {
+                  discussion { url }
+                }
+              }
+            `, {
+              repoId: repository.id,
+              catId: preferred.id,
+              title,
+              body,
+            });
+
+            core.info(`Posted APK update discussion: ${res.createDiscussion.discussion.url}`);
