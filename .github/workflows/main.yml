@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
 
 permissions:
   contents: write
@@ -25,6 +26,14 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Ensure Android SDK 36 is installed
+        run: |
+          SDK_MANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDK_MANAGER" "platforms;android-36" "build-tools;36.0.0" || true
+          fi
 
       - name: Read version & build metadata
         id: meta
@@ -67,7 +76,8 @@ jobs:
             **Download:** Install `${{ steps.meta.outputs.apk_name }}` attached below.
             **Commit:** `${{ github.sha }}`
           files: ${{ steps.meta.outputs.apk_name }}
-          make_latest: true
+          fail_on_unmatched_files: true
+          make_latest: "true"
 
       - name: Post APK update to GitHub Discussions
         continue-on-error: true
