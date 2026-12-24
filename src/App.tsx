@@ -14,11 +14,17 @@ import {
   PickDialog,
 } from './components/Dialogs';
 import {
+  connectNativeControl,
   DetectedBluetoothDevice,
+  disconnectNativeControl,
   isNativeAndroid,
   matchModelByBluetoothName,
   scanPairedEarphones,
+  setNativeAncMode,
+  subscribeAncChanges,
   subscribeDeviceChanges,
+  subscribeProtocolLogs,
+  subscribeProtocolStatus,
 } from './lib/earbudScanner';
 import {
   getNativeMediaStatus,
@@ -129,6 +135,8 @@ export const App: React.FC = () => {
   const appRef = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<ActiveDialog>(null);
   const [activeDeviceMac, setActiveDeviceMac] = useState<string | null>(null);
+  const pendingAncRef = useRef<number | null>(null);
+  const protocolConnectedRef = useRef(false);
 
   // Native Android active media session (Spotify, YouTube Music, etc.)
   const [mediaPermission, setMediaPermission] = useState(false);
@@ -226,6 +234,9 @@ export const App: React.FC = () => {
         if (target) {
           const matched = matchModelByBluetoothName(target.name);
           applyDetectedDevice(target, matched ? matched.id : null, true);
+          if (target.connected && !protocolConnectedRef.current) {
+            connectNativeControl(target.mac).catch(() => {});
+          }
         }
       }
     } catch {
@@ -246,14 +257,52 @@ export const App: React.FC = () => {
 
     let removeDeviceListener: (() => void) | null = null;
     let removeMediaListener: (() => void) | null = null;
+    let removeAncListener: (() => void) | null = null;
+    let removeProtoListener: (() => void) | null = null;
+    let removeLogListener: (() => void) | null = null;
 
     subscribeDeviceChanges((dev) => {
       if (activeDeviceMac && dev.mac !== activeDeviceMac && !dev.isAudio) return;
       if (!activeDeviceMac && !dev.isAudio) return;
       const matched = matchModelByBluetoothName(dev.name);
       applyDetectedDevice(dev, matched ? matched.id : null, true);
+      if (dev.connected && !protocolConnectedRef.current) {
+        connectNativeControl(dev.mac).catch(() => {});
+      }
     }).then((unsub) => {
       removeDeviceListener = unsub;
+    });
+
+    subscribeAncChanges((ev) => {
+      const names = ['Off', 'ANC', 'Adaptive', 'Transparency'];
+      setState((prev) => ({ ...prev, anc: ev.mode }));
+      addLog('RX', `Earbuds ANC state: ${names[ev.mode] || ev.mode}`, ev.raw);
+    }).then((unsub) => {
+      removeAncListener = unsub;
+    });
+
+    subscribeProtocolStatus((ev) => {
+      protocolConnectedRef.current = ev.connected;
+      if (ev.connected) {
+        addLog('NOTE', `RFCOMM control channel ready (${ev.mac})`);
+        const queued = pendingAncRef.current;
+        if (queued != null) {
+          pendingAncRef.current = null;
+          window.setTimeout(() => {
+            setNativeAncMode(queued, ev.mac || undefined).catch(() => {});
+          }, 450);
+        }
+      } else if (ev.error) {
+        addLog('NOTE', `RFCOMM: ${ev.error}`);
+      }
+    }).then((unsub) => {
+      removeProtoListener = unsub;
+    });
+
+    subscribeProtocolLogs((ev) => {
+      addLog(ev.dir, `OPO frame`, ev.hex);
+    }).then((unsub) => {
+      removeLogListener = unsub;
     });
 
     subscribeNativeMedia((track) => {
@@ -276,8 +325,11 @@ export const App: React.FC = () => {
       document.removeEventListener('visibilitychange', onVis);
       removeDeviceListener?.();
       removeMediaListener?.();
+      removeAncListener?.();
+      removeProtoListener?.();
+      removeLogListener?.();
     };
-  }, [native, activeDeviceMac, applyDetectedDevice, syncNativeState]);
+  }, [native, activeDeviceMac, applyDetectedDevice, syncNativeState, addLog]);
 
   const songSeed = nativeTrack?.primary ?? undefined;
 
@@ -332,6 +384,7 @@ export const App: React.FC = () => {
   const handleToggleConnect = useCallback(async () => {
     if (native) {
       if (state.conn === 'on') {
+        disconnectNativeControl().catch(() => {});
         setState((prev) => ({
           ...prev,
           conn: 'off',
@@ -350,6 +403,7 @@ export const App: React.FC = () => {
         if (target) {
           const matched = matchModelByBluetoothName(target.name);
           applyDetectedDevice(target, matched ? matched.id : null, false);
+          connectNativeControl(target.mac).catch(() => {});
         } else {
           setState((prev) => ({ ...prev, conn: 'off', battery: { L: null, C: null, R: null } }));
           setDialog({ type: 'detect' });
@@ -412,10 +466,22 @@ export const App: React.FC = () => {
       addLog(
         'TX',
         `Set noise control: ${names[mode] || mode}`,
-        model.isSoundcore ? `08 EE 00 00 00 06 81 0E 00 0${mode}` : `AA 08 00 00 04 04 00 01 0${mode}`
+        model.isSoundcore
+          ? `08 EE 00 00 00 06 81 0E 00 0${mode}`
+          : `AA 0A 00 00 04 04 01 03 00 01 01 0${mode === 0 ? 1 : mode === 1 ? 2 : mode === 2 ? 8 : 4}`
       );
+      if (native) {
+        setNativeAncMode(mode, activeDeviceMac || undefined).then((res) => {
+          if (!res.ok) {
+            if (res.connecting) {
+              pendingAncRef.current = mode;
+            }
+            notify(res.reason || 'Could not reach earbuds control channel');
+          }
+        });
+      }
     },
-    [addLog, model.isSoundcore]
+    [addLog, model.isSoundcore, native, activeDeviceMac, notify]
   );
 
   const handleSetLevel = useCallback(

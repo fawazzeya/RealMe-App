@@ -52,16 +52,49 @@ public class EarbudScannerPlugin extends Plugin {
     private static final String EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL";
 
     private BroadcastReceiver btReceiver;
+    private OpoProtocolClient opoClient;
 
     @Override
     public void load() {
         super.load();
+        opoClient = new OpoProtocolClient(new OpoProtocolClient.Callback() {
+            @Override
+            public void onConnectionState(boolean connected, String mac, String error) {
+                JSObject payload = new JSObject();
+                payload.put("connected", connected);
+                payload.put("mac", mac == null ? "" : mac);
+                if (error != null && !error.isEmpty()) {
+                    payload.put("error", error);
+                }
+                notifyListeners("protocolStatus", payload);
+            }
+
+            @Override
+            public void onAncState(int mode, String rawHex) {
+                JSObject payload = new JSObject();
+                payload.put("mode", mode);
+                payload.put("raw", rawHex == null ? "" : rawHex);
+                notifyListeners("ancChanged", payload);
+            }
+
+            @Override
+            public void onPacketLog(String dir, String hex) {
+                JSObject payload = new JSObject();
+                payload.put("dir", dir);
+                payload.put("hex", hex);
+                notifyListeners("protocolLog", payload);
+            }
+        });
         registerBluetoothReceiver();
     }
 
     @Override
     protected void handleOnDestroy() {
         super.handleOnDestroy();
+        if (opoClient != null) {
+            opoClient.destroy();
+            opoClient = null;
+        }
         if (btReceiver != null) {
             try {
                 getContext().unregisterReceiver(btReceiver);
@@ -234,6 +267,118 @@ public class EarbudScannerPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Could not open Bluetooth settings: " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void connectControl(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            getPermissionState("bluetooth") != PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "Grant Bluetooth permission via Detect first");
+            call.resolve(ret);
+            return;
+        }
+        if (opoClient == null) {
+            call.reject("Protocol client not initialized");
+            return;
+        }
+        String mac = call.getString("mac", "");
+        BluetoothDevice target = findBondedDevice(mac);
+        if (target == null) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "No paired audio device found");
+            call.resolve(ret);
+            return;
+        }
+        opoClient.connect(target);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("mac", safeAddress(target));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void disconnectControl(PluginCall call) {
+        if (opoClient != null) {
+            opoClient.disconnect();
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void queryAnc(PluginCall call) {
+        boolean sent = opoClient != null && opoClient.isConnected();
+        if (sent) {
+            opoClient.queryAnc();
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", sent);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setAncMode(PluginCall call) {
+        Integer mode = call.getInt("mode");
+        if (mode == null || mode < 0 || mode > 3) {
+            call.reject("Invalid ANC mode");
+            return;
+        }
+        if (opoClient == null) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "Protocol client unavailable");
+            call.resolve(ret);
+            return;
+        }
+        if (!opoClient.isConnected()) {
+            String mac = call.getString("mac", "");
+            BluetoothDevice target = findBondedDevice(mac);
+            if (target != null) {
+                opoClient.connect(target);
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("connecting", target != null);
+            ret.put("reason", target != null
+                ? "Connecting Bluetooth control channel..."
+                : "Earbuds control channel not connected");
+            call.resolve(ret);
+            return;
+        }
+        boolean ok = opoClient.setAncMode(mode);
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    private BluetoothDevice findBondedDevice(String mac) {
+        try {
+            BluetoothManager manager = (BluetoothManager) getContext().getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = manager != null ? manager.getAdapter() : BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null || !adapter.isEnabled()) return null;
+            Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+            if (bonded == null) return null;
+
+            if (mac != null && !mac.isEmpty()) {
+                for (BluetoothDevice d : bonded) {
+                    if (mac.equalsIgnoreCase(safeAddress(d))) return d;
+                }
+            }
+            for (BluetoothDevice d : bonded) {
+                String name = safeName(d);
+                if (name != null && isDeviceConnected(d) && isAudioDevice(d, name)) {
+                    return d;
+                }
+            }
+            for (BluetoothDevice d : bonded) {
+                if (isDeviceConnected(d)) return d;
+            }
+        } catch (SecurityException ignored) {}
+        return null;
     }
 
     private String safeName(BluetoothDevice d) {

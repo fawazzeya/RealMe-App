@@ -20,6 +20,22 @@ export interface ScanResult {
   devices: DetectedBluetoothDevice[];
 }
 
+export interface ProtocolStatusEvent {
+  connected: boolean;
+  mac: string;
+  error?: string;
+}
+
+export interface AncChangedEvent {
+  mode: number;
+  raw: string;
+}
+
+export interface ProtocolLogEvent {
+  dir: 'TX' | 'RX';
+  hex: string;
+}
+
 interface EarbudScannerNative {
   getPairedDevices(): Promise<{
     supported: boolean;
@@ -28,9 +44,25 @@ interface EarbudScannerNative {
     devices: DetectedBluetoothDevice[];
   }>;
   openBluetoothSettings(): Promise<void>;
+  connectControl(opts?: { mac?: string }): Promise<{ ok: boolean; mac?: string; reason?: string }>;
+  disconnectControl(): Promise<{ ok: boolean }>;
+  queryAnc(): Promise<{ ok: boolean }>;
+  setAncMode(opts: { mode: number; mac?: string }): Promise<{ ok: boolean; connecting?: boolean; reason?: string }>;
   addListener(
     eventName: 'deviceChanged',
     listenerFunc: (device: DetectedBluetoothDevice) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'protocolStatus',
+    listenerFunc: (ev: ProtocolStatusEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'ancChanged',
+    listenerFunc: (ev: AncChangedEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'protocolLog',
+    listenerFunc: (ev: ProtocolLogEvent) => void
   ): Promise<PluginListenerHandle>;
 }
 
@@ -67,12 +99,93 @@ export async function scanPairedEarphones(): Promise<ScanResult> {
   };
 }
 
+export async function connectNativeControl(mac?: string): Promise<{ ok: boolean; reason?: string }> {
+  if (!isNativeAndroid()) return { ok: false };
+  try {
+    return await EarbudScanner.connectControl(mac ? { mac } : undefined);
+  } catch {
+    return { ok: false, reason: 'Failed to open Bluetooth control channel' };
+  }
+}
+
+export async function disconnectNativeControl(): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await EarbudScanner.disconnectControl();
+  } catch {
+    // Ignore close errors
+  }
+}
+
+export async function setNativeAncMode(
+  mode: number,
+  mac?: string
+): Promise<{ ok: boolean; connecting?: boolean; reason?: string }> {
+  if (!isNativeAndroid()) return { ok: true };
+  try {
+    return await EarbudScanner.setAncMode(mac ? { mode, mac } : { mode });
+  } catch {
+    return { ok: false, reason: 'Could not send ANC command' };
+  }
+}
+
+export async function queryNativeAncMode(): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await EarbudScanner.queryAnc();
+  } catch {
+    // Ignore query errors
+  }
+}
+
 export async function subscribeDeviceChanges(
   onChange: (device: DetectedBluetoothDevice) => void
 ): Promise<(() => void) | null> {
   if (!isNativeAndroid()) return null;
   try {
     const handle = await EarbudScanner.addListener('deviceChanged', onChange);
+    return () => {
+      handle.remove().catch(() => {});
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function subscribeProtocolStatus(
+  onStatus: (ev: ProtocolStatusEvent) => void
+): Promise<(() => void) | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const handle = await EarbudScanner.addListener('protocolStatus', onStatus);
+    return () => {
+      handle.remove().catch(() => {});
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function subscribeAncChanges(
+  onAnc: (ev: AncChangedEvent) => void
+): Promise<(() => void) | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const handle = await EarbudScanner.addListener('ancChanged', onAnc);
+    return () => {
+      handle.remove().catch(() => {});
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function subscribeProtocolLogs(
+  onLog: (ev: ProtocolLogEvent) => void
+): Promise<(() => void) | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const handle = await EarbudScanner.addListener('protocolLog', onLog);
     return () => {
       handle.remove().catch(() => {});
     };
