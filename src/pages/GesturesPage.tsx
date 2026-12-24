@@ -1,7 +1,6 @@
 import React from 'react';
 import { Icon } from '../components/Icon';
 import { Segmented } from '../components/Segmented';
-import { Switch } from '../components/Switch';
 import { ModelCapabilities } from '../lib/models';
 import { OPPO_GESTURE_ACTIONS, OPPO_GESTURE_ROWS } from '../lib/strings';
 import { AppState } from '../lib/types';
@@ -16,7 +15,6 @@ const SC_ACTION_LABELS: Record<string, string> = {
   assistant: 'Voice assistant',
   noiseMode: 'Ambient sound',
   adaptive: 'Adaptive',
-  gameMode: 'Game mode',
 };
 
 const SC_ROWS: Array<{ key: 'single' | 'double' | 'triple' | 'hold'; icon: string; label: string }> = [
@@ -244,17 +242,6 @@ export const GesturesPage: React.FC<GesturesPageProps> = ({
           </div>
           <Icon name="chev" className="ch" />
         </button>
-
-        {caps.bothHold && (
-          <div className="row">
-            <Icon name="bolt" />
-            <div className="txt">
-              <div className="t">Hold both earbuds for Game mode</div>
-              <div className="s">Toggles low-latency mode</div>
-            </div>
-            <Switch checked={state.bothHoldGame} onChange={onToggleBothHoldGame} label="Hold both for game mode" />
-          </div>
-        )}
       </div>
     </div>
   );

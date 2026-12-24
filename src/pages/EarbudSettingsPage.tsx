@@ -168,20 +168,6 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
           />
         </div>
       )}
-
-      {caps.hasGame && onToggleSwitch && (
-        <div className="rm-sheet-row">
-          <div className="txt">
-            <div className="t">Low Latency Game Mode</div>
-          </div>
-          <span className="rm-sheet-state">{state.ll ? 'On' : 'Off'}</span>
-          <Switch
-            checked={state.ll}
-            onChange={() => onToggleSwitch('ll')}
-            label="Low Latency Game Mode"
-          />
-        </div>
-      )}
     </div>
   );
 

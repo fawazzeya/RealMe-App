@@ -17,7 +17,6 @@ interface OverviewPageProps {
   model: ModelEntry;
   caps: ModelCapabilities;
   nativeSong?: { title: string; artist: string; color: string | null } | null;
-  batteryNote?: string | null;
   onOpenModelPicker: () => void;
   onDetectEarphones: () => void;
   onToggleConnect: () => void;
@@ -76,7 +75,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   model,
   caps,
   nativeSong,
-  batteryNote,
   onOpenModelPicker,
   onDetectEarphones,
   onToggleConnect,
@@ -174,9 +172,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <div className="rm-bat one">
                 <BatteryMeter label="Neckband" pct={state.battery.L} tone="bud" />
               </div>
-            ) : (
-              <div className="rm-bat-empty">Battery level not reported by this device</div>
-            );
+            ) : null;
           }
 
           const hasL = state.battery.L != null;
@@ -184,9 +180,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           const hasC = state.battery.C != null;
           const count = (hasL ? 1 : 0) + (hasR ? 1 : 0) + (hasC ? 1 : 0);
 
-          if (count === 0) {
-            return <div className="rm-bat-empty">Battery level not reported by this device</div>;
-          }
+          if (count === 0) return null;
 
           return (
             <div className={`rm-bat${count === 1 ? ' one' : count === 2 ? ' two' : ''}`}>
@@ -196,8 +190,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </div>
           );
         })()}
-
-        {batteryNote && <div className="rm-bat-note">{batteryNote}</div>}
       </div>
 
       {/* Active native song color banner (only when native media is playing) */}
@@ -367,18 +359,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 onChange={() => onSetAnc(state.anc === 2 ? 1 : 2)}
                 label="Smart Adaptive ANC"
               />
-            </div>
-          )}
-          {caps.hasGame && (
-            <div className="row">
-              <span className="rm-row-ic">
-                <Icon name="bolt" />
-              </span>
-              <div className="txt">
-                <div className="t">Low Latency Game Mode</div>
-                <div className="s">Ultra-low wireless audio delay</div>
-              </div>
-              <Switch checked={state.ll} onChange={() => onToggleSwitch('ll')} label="Low latency game mode" />
             </div>
           )}
           {caps.hasSpatial && (

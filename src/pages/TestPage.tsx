@@ -16,7 +16,6 @@ function buildInitialRows(caps: ModelCapabilities): TestFeatureRow[] {
   ];
   if (caps.hasAnc) rows.push({ title: 'Noise control', sub: 'Switch between Off / ANC / Transparency', mark: 0, note: '' });
   if (caps.hasEq) rows.push({ title: 'Equalizer', sub: 'Apply presets and adjust band sliders', mark: 0, note: '' });
-  if (caps.hasGame) rows.push({ title: 'Low latency', sub: 'Toggle game mode on and off', mark: 0, note: '' });
   if (caps.hasSpatial) rows.push({ title: 'Spatial audio', sub: '3D sound toggle and mode selection', mark: 0, note: '' });
   if (caps.hasControls) rows.push({ title: 'Gestures', sub: 'Read and write tap/hold mappings', mark: 0, note: '' });
   if (caps.hasDual) rows.push({ title: 'Dual connection', sub: 'Toggle multipoint and device list', mark: 0, note: '' });

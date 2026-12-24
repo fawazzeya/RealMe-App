@@ -278,22 +278,21 @@ export const EqPage: React.FC<EqPageProps> = ({
       ) : (
         <div className="cols" style={{ '--i': 3 } as React.CSSProperties}>
           <div className="col">
-            <div className="lbl">Recommended</div>
-            <div className="group">
-              {Object.keys(recommended).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="row press"
-                  aria-pressed={state.eqPreset === name}
-                  onClick={() => onSelectOppoPreset(name)}
-                >
-                  <div className="txt">
-                    <div className="t">{name}</div>
-                  </div>
-                  {state.eqPreset === name && <Icon name="check" />}
-                </button>
-              ))}
+            <div className="lbl">Genre presets</div>
+            <div className="card pad">
+              <div className="chips">
+                {Object.keys(recommended).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="chip press"
+                    aria-pressed={state.eqPreset === name}
+                    onClick={() => onSelectOppoPreset(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-export const APP_VERSION = '6.7.3';
+export const APP_VERSION = '6.7.4';
 
 export const LANGS = [
   'System default',
@@ -85,14 +85,28 @@ export const SC_EQ_HZ = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
 
 export const OPPO_PRESETS: Record<string, number[]> = {
   Balanced: [0, 0, 0, 0, 0, 0],
-  'Clear Vocals': [-2, -1, 2, 3, 2, 0],
+  'Rap / Hip-Hop': [5, 4, 0, 1, 2, 3],
+  Vocals: [-2, -1, 3, 4, 2, 0],
+  Indie: [1, 2, 2, 1, 3, 2],
+  Rock: [4, 2, -1, 1, 3, 4],
   Bass: [5, 3, 0, -1, 0, 1],
+  Pop: [2, 3, 1, 0, 2, 3],
+  Acoustic: [2, 1, 1, 2, 3, 2],
+  Electronic: [4, 3, 0, -1, 2, 4],
+  Podcast: [-3, -1, 3, 4, 2, -2],
 };
 
 export const OPPO_PRESET_10: Record<string, number[]> = {
   Balanced: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  'Clear Vocals': [-2, -1, 0, 1, 2, 3, 2, 1, 0, -1],
+  'Rap / Hip-Hop': [6, 5, 3, 0, -1, 0, 2, 2, 3, 2],
+  Vocals: [-2, -2, -1, 1, 3, 4, 3, 2, 0, -1],
+  Indie: [1, 2, 2, 1, 1, 2, 3, 3, 2, 1],
+  Rock: [4, 3, 2, -1, -2, 0, 2, 3, 4, 3],
   Bass: [5, 4, 3, 1, 0, -1, -1, 0, 1, 1],
+  Pop: [2, 3, 2, 1, 0, 1, 2, 3, 2, 1],
+  Acoustic: [2, 2, 1, 0, 1, 2, 3, 2, 2, 1],
+  Electronic: [5, 4, 2, 0, -1, 0, 1, 3, 4, 3],
+  Podcast: [-3, -2, -1, 1, 3, 4, 3, 1, -1, -2],
 };
 
 export const OPPO_GESTURE_ACTIONS: Record<string, string> = {
@@ -101,7 +115,6 @@ export const OPPO_GESTURE_ACTIONS: Record<string, string> = {
   prev: 'Previous track',
   next: 'Next track',
   assist: 'Voice assistant',
-  game: 'Game mode',
   switchdev: 'Switch devices',
   anc: 'ANC',
   adaptive: 'Adaptive',
@@ -119,9 +132,9 @@ export const OPPO_GESTURE_ROWS: Array<{
   section: 'idle' | 'call';
   isHold?: boolean;
 }> = [
-  { id: 0, icon: 'tap1', label: 'Single tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
-  { id: 1, icon: 'tap2', label: 'Double tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
-  { id: 2, icon: 'tap3', label: 'Triple tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
+  { id: 0, icon: 'tap1', label: 'Single tap', options: ['none', 'play', 'prev', 'next', 'assist', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
+  { id: 1, icon: 'tap2', label: 'Double tap', options: ['none', 'play', 'prev', 'next', 'assist', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
+  { id: 2, icon: 'tap3', label: 'Triple tap', options: ['none', 'play', 'prev', 'next', 'assist', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
   { id: 3, icon: 'slide', label: 'Slide', options: ['vol', 'none'], section: 'idle' },
   { id: 4, icon: 'hold', label: 'Hold', options: ['off', 'anc', 'adaptive', 'assist'], section: 'idle', isHold: true },
   { id: 5, icon: 'tap2', label: 'Double tap', options: ['none', 'answer'], section: 'call' },
@@ -137,4 +150,4 @@ export const ABOUT_LICENSE_BODY =
   'QuickBuds is free software under the GNU General Public License v3.0. It builds on the open reverse-engineering work of OppoPodsManager, OppoPods and Pods-Protocol-Reverse-Engineering; the full credits are on GitHub.';
 
 export const PRIVACY_BODY =
-  'Once a day QuickBuds sends its platform, its version number (for example "Web 6.7.3") and a random install ID to count active users. The ID ties to no device, account or address, and the app sends no earbud data. Reports carry the same ID and are sent only when you send them.';
+  'Once a day QuickBuds sends its platform, its version number (for example "Web 6.7.4") and a random install ID to count active users. The ID ties to no device, account or address, and the app sends no earbud data. Reports carry the same ID and are sent only when you send them.';

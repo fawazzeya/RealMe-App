@@ -45,7 +45,7 @@ interface EarbudScannerNative {
   }>;
   openBluetoothSettings(): Promise<void>;
   connectControl(opts?: { mac?: string }): Promise<{ ok: boolean; mac?: string; reason?: string }>;
-  disconnectControl(): Promise<{ ok: boolean }>;
+  disconnectControl(opts?: { mac?: string }): Promise<{ ok: boolean; audioRequested?: boolean }>;
   queryAnc(): Promise<{ ok: boolean }>;
   setAncMode(opts: { mode: number; mac?: string }): Promise<{ ok: boolean; connecting?: boolean; reason?: string }>;
   addListener(
@@ -108,10 +108,10 @@ export async function connectNativeControl(mac?: string): Promise<{ ok: boolean;
   }
 }
 
-export async function disconnectNativeControl(): Promise<void> {
+export async function disconnectNativeControl(mac?: string): Promise<void> {
   if (!isNativeAndroid()) return;
   try {
-    await EarbudScanner.disconnectControl();
+    await EarbudScanner.disconnectControl(mac ? { mac } : undefined);
   } catch {
     // Ignore close errors
   }

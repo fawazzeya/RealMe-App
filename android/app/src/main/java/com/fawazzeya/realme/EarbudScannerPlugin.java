@@ -304,9 +304,51 @@ public class EarbudScannerPlugin extends Plugin {
         if (opoClient != null) {
             opoClient.disconnect();
         }
+        boolean audioRequested = false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            getPermissionState("bluetooth") == PermissionState.GRANTED) {
+            String mac = call.getString("mac", "");
+            BluetoothDevice target = findBondedDevice(mac);
+            if (target != null) {
+                disconnectBluetoothProfiles(target);
+                audioRequested = true;
+            }
+        }
         JSObject ret = new JSObject();
         ret.put("ok", true);
+        ret.put("audioRequested", audioRequested);
         call.resolve(ret);
+    }
+
+    private void disconnectBluetoothProfiles(final BluetoothDevice device) {
+        if (device == null) return;
+        try {
+            BluetoothManager manager = (BluetoothManager) getContext().getSystemService(Context.BLUETOOTH_SERVICE);
+            final BluetoothAdapter adapter = manager != null ? manager.getAdapter() : BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null) return;
+
+            int[] profiles = new int[] { BluetoothProfile.A2DP, BluetoothProfile.HEADSET };
+            for (final int profileType : profiles) {
+                adapter.getProfileProxy(getContext(), new BluetoothProfile.ServiceListener() {
+                    @Override
+                    public void onServiceConnected(int profile, BluetoothProfile proxy) {
+                        try {
+                            Method disconnect = proxy.getClass().getMethod("disconnect", BluetoothDevice.class);
+                            disconnect.invoke(proxy, device);
+                        } catch (Exception ignored) {
+                            // Some OEMs/Android versions restrict non-system profile disconnect
+                        } finally {
+                            try {
+                                adapter.closeProfileProxy(profile, proxy);
+                            } catch (Exception ignored) {}
+                        }
+                    }
+
+                    @Override
+                    public void onServiceDisconnected(int profile) {}
+                }, profileType);
+            }
+        } catch (Exception ignored) {}
     }
 
     @PluginMethod

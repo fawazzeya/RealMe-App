@@ -162,21 +162,21 @@ public class OpoProtocolClient {
         if (!isConnected()) {
             return false;
         }
-        // Standard OPO v1 payload mapping:
-        // Off = 0x01, ANC = 0x02, Transparency = 0x04, Adaptive = 0x08 (fallback handled by firmware)
+        // Verified realme Buds OPO v1 mapping:
+        // Off = 0x01, Transparency = 0x02, ANC (Noise Cancellation) = 0x04, Adaptive = 0x08
         final byte modeByte;
         switch (uiMode) {
             case 0:
                 modeByte = 0x01; // Off
                 break;
             case 1:
-                modeByte = 0x02; // Noise Cancellation (ANC)
+                modeByte = 0x04; // Noise Cancellation (ANC)
                 break;
             case 2:
                 modeByte = 0x08; // Adaptive
                 break;
             case 3:
-                modeByte = 0x04; // Transparency
+                modeByte = 0x02; // Transparency
                 break;
             default:
                 modeByte = 0x01;
@@ -296,11 +296,11 @@ public class OpoProtocolClient {
             case 0x01:
                 return 0; // Off
             case 0x02:
-                return 1; // ANC
+                return 3; // Transparency
+            case 0x04:
+                return 1; // Noise Cancellation (ANC)
             case 0x08:
                 return 2; // Adaptive
-            case 0x04:
-                return 3; // Transparency
             default:
                 return -1;
         }

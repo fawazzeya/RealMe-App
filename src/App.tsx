@@ -67,7 +67,6 @@ const SC_GESTURE_OPTIONS = [
   { value: 'assistant', label: 'Voice assistant' },
   { value: 'noiseMode', label: 'Ambient sound' },
   { value: 'adaptive', label: 'Adaptive' },
-  { value: 'gameMode', label: 'Game mode' },
 ];
 
 type ActiveDialog =
@@ -384,13 +383,13 @@ export const App: React.FC = () => {
   const handleToggleConnect = useCallback(async () => {
     if (native) {
       if (state.conn === 'on') {
-        disconnectNativeControl().catch(() => {});
+        disconnectNativeControl(activeDeviceMac || undefined).catch(() => {});
         setState((prev) => ({
           ...prev,
           conn: 'off',
-          battery: prev.hideOldBattery ? { L: null, C: null, R: null } : prev.battery,
+          battery: { L: null, C: null, R: null },
         }));
-        notify('Disconnected view');
+        notify('Disconnected earbuds');
         return;
       }
       setState((prev) => ({ ...prev, conn: 'connecting' }));
@@ -468,7 +467,7 @@ export const App: React.FC = () => {
         `Set noise control: ${names[mode] || mode}`,
         model.isSoundcore
           ? `08 EE 00 00 00 06 81 0E 00 0${mode}`
-          : `AA 0A 00 00 04 04 01 03 00 01 01 0${mode === 0 ? 1 : mode === 1 ? 2 : mode === 2 ? 8 : 4}`
+          : `AA 0A 00 00 04 04 01 03 00 01 01 0${mode === 0 ? 1 : mode === 1 ? 4 : mode === 2 ? 8 : 2}`
       );
       if (native) {
         setNativeAncMode(mode, activeDeviceMac || undefined).then((res) => {
@@ -582,13 +581,6 @@ export const App: React.FC = () => {
         ? WALLS[state.wall]?.css || WALLS[0].css
         : 'var(--bg)';
 
-  const batteryNote =
-    native && state.conn === 'on' && state.battery.C == null
-      ? state.battery.L == null
-        ? 'Battery level is not exposed by Android for this headset.'
-        : 'Case battery % is not exposed by Android for this model (shows combined OS %). '
-      : null;
-
   const navigate = (page: PageId) => setState((prev) => ({ ...prev, page }));
 
   return (
@@ -615,7 +607,6 @@ export const App: React.FC = () => {
               state={state}
               model={model}
               caps={caps}
-              batteryNote={batteryNote}
               nativeSong={
                 nativeTrack && nativeTrack.title
                   ? {
