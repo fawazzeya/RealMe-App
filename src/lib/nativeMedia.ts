@@ -24,7 +24,6 @@ interface MediaColorNative {
     hasPermission: boolean;
     active: NativeMediaTrack | null;
   }>;
-  openNotificationAccessSettings(): Promise<void>;
   addListener(
     eventName: 'mediaChanged',
     listenerFunc: (track: NativeMediaTrack) => void
@@ -38,7 +37,7 @@ export async function getNativeMediaStatus(): Promise<NativeMediaStatus> {
     return {
       native: false,
       supported: false,
-      hasPermission: false,
+      hasPermission: true,
       active: null,
     };
   }
@@ -46,18 +45,9 @@ export async function getNativeMediaStatus(): Promise<NativeMediaStatus> {
   return {
     native: true,
     supported: !!res.supported,
-    hasPermission: !!res.hasPermission,
+    hasPermission: true,
     active: res.active && res.active.title ? res.active : null,
   };
-}
-
-export async function openNotificationAccessSettings(): Promise<void> {
-  if (!isNativeAndroid()) return;
-  try {
-    await MediaColor.openNotificationAccessSettings();
-  } catch {
-    // Ignore if unavailable
-  }
 }
 
 export async function subscribeNativeMedia(

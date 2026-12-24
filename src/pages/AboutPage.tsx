@@ -21,7 +21,7 @@ export const AboutPage: React.FC = () => (
         className="btn press"
         href="https://github.com/fawazzeya/QuickBuds"
         target="_blank"
-        rel="noreferrer"
+        rel="noopener noreferrer"
       >
         <Icon name="github" />
         <span>GitHub</span>
@@ -30,7 +30,7 @@ export const AboutPage: React.FC = () => (
         className="btn press"
         href="https://ko-fi.com/fawazzeya"
         target="_blank"
-        rel="noreferrer"
+        rel="noopener noreferrer"
       >
         <Icon name="kofi" />
         <span>Ko-fi</span>
@@ -39,7 +39,7 @@ export const AboutPage: React.FC = () => (
         className="btn press"
         href="https://discord.gg/quickbuds"
         target="_blank"
-        rel="noreferrer"
+        rel="noopener noreferrer"
       >
         <Icon name="discord" />
         <span>Discord</span>

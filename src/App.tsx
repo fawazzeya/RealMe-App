@@ -23,7 +23,6 @@ import {
 import {
   getNativeMediaStatus,
   NativeMediaTrack,
-  openNotificationAccessSettings,
   subscribeNativeMedia,
 } from './lib/nativeMedia';
 import { OverviewPage } from './pages/OverviewPage';
@@ -721,10 +720,6 @@ export const App: React.FC = () => {
               onChangeStyle={handleChangeStyle}
               onToggleAuto={() => update({ auto: !state.auto })}
               onToggleSongColors={() => {
-                if (native && !mediaPermission) {
-                  openNotificationAccessSettings();
-                  return;
-                }
                 revealThemeChange(null, () =>
                   setState((prev) => ({
                     ...prev,
@@ -732,7 +727,6 @@ export const App: React.FC = () => {
                   }))
                 );
               }}
-              onOpenNotificationAccess={() => openNotificationAccessSettings()}
               onOpenLangPicker={() => setDialog({ type: 'lang' })}
               onOpenAncConnPicker={() => setDialog({ type: 'ancConn' })}
               onOpenKnownIssues={() => setDialog({ type: 'knownIssues' })}

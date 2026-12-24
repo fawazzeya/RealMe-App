@@ -33,7 +33,6 @@ interface SettingsPageProps {
   onChangeStyle: (style: AppStyle, ev: React.MouseEvent<HTMLButtonElement>) => void;
   onToggleAuto: () => void;
   onToggleSongColors: () => void;
-  onOpenNotificationAccess: () => void;
   onOpenLangPicker: () => void;
   onOpenAncConnPicker: () => void;
   onOpenKnownIssues: () => void;
@@ -48,7 +47,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onChangeStyle,
   onToggleAuto,
   onToggleSongColors,
-  onOpenNotificationAccess,
   onOpenLangPicker,
   onOpenAncConnPicker,
   onOpenKnownIssues,
@@ -56,12 +54,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const ancConnLabel = ANC_CONN_OPTS.find(([k]) => k === state.ancOnConnect)?.[1] || "Keep earbuds' mode";
 
   const songColorSubtitle = !nativeMedia.native
-    ? 'Works in Android APK with your music apps'
-    : !nativeMedia.hasPermission
-      ? 'Tap to grant Notification Access'
-      : nativeMedia.title
-        ? `Now: ${nativeMedia.title}${nativeMedia.artist ? ` · ${nativeMedia.artist}` : ''}`
-        : 'Waiting for music playback';
+    ? 'Works in Android APK with supported music players'
+    : nativeMedia.title
+      ? `Now: ${nativeMedia.title}${nativeMedia.artist ? ` · ${nativeMedia.artist}` : ''}`
+      : 'No notification access needed · waiting for playback';
 
   return (
     <div className="page narrow enter" data-page="settings">
@@ -109,29 +105,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <Switch checked={state.auto} onChange={onToggleAuto} label="Match system theme" />
         </div>
 
-        {nativeMedia.native && !nativeMedia.hasPermission ? (
-          <button type="button" className="row press" onClick={onOpenNotificationAccess}>
-            <Icon name="eq" />
-            <div className="txt">
-              <div className="t">Native song colors</div>
-              <div className="s">{songColorSubtitle}</div>
-            </div>
-            <Icon name="chev" className="ch" />
-          </button>
-        ) : (
-          <div className="row">
-            <Icon name="eq" />
-            <div className="txt">
-              <div className="t">Native song colors</div>
-              <div className="s">{songColorSubtitle}</div>
-            </div>
-            <Switch
-              checked={state.colorMode === 'song'}
-              onChange={onToggleSongColors}
-              label="Native song colors"
-            />
+        <div className="row">
+          <Icon name="eq" />
+          <div className="txt">
+            <div className="t">Native song colors</div>
+            <div className="s">{songColorSubtitle}</div>
           </div>
-        )}
+          <Switch
+            checked={state.colorMode === 'song'}
+            onChange={onToggleSongColors}
+            label="Native song colors"
+          />
+        </div>
       </div>
 
       <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
