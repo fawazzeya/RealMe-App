@@ -6,19 +6,20 @@ interface NavDef {
   id: PageId;
   icon: string;
   label: string;
+  shortLabel?: string;
 }
 
 const MAIN_NAV: NavDef[] = [
-  { id: 'overview', icon: 'battery', label: 'Overview' },
-  { id: 'eq', icon: 'eq', label: 'Equalizer' },
-  { id: 'hearing', icon: 'hearing', label: 'Hearing profile' },
-  { id: 'gestures', icon: 'gesture', label: 'Gestures' },
-  { id: 'earbud', icon: 'earbud', label: 'Earbud settings' },
+  { id: 'overview', icon: 'battery', label: 'Overview', shortLabel: 'Home' },
+  { id: 'eq', icon: 'eq', label: 'Equalizer', shortLabel: 'EQ' },
+  { id: 'hearing', icon: 'hearing', label: 'Hearing profile', shortLabel: 'Hearing' },
+  { id: 'gestures', icon: 'gesture', label: 'Gestures', shortLabel: 'Touch' },
+  { id: 'earbud', icon: 'earbud', label: 'Earbud settings', shortLabel: 'Buds' },
 ];
 
 const APP_NAV: NavDef[] = [
   { id: 'appearance', icon: 'palette', label: 'Appearance' },
-  { id: 'settings', icon: 'cog', label: 'App settings' },
+  { id: 'settings', icon: 'cog', label: 'Settings', shortLabel: 'Settings' },
   { id: 'update', icon: 'update', label: 'Updates' },
   { id: 'privacy', icon: 'shield', label: 'Privacy' },
   { id: 'about', icon: 'info', label: 'About' },
@@ -76,7 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="side" ref={sideRef} aria-label="Navigation">
       <div className="navind" ref={indRef} aria-hidden="true" />
-      <div className="logo">
+      <div className="logo desktop-only">
         <Icon name="budR" />
         <span>QuickBuds</span>
       </div>
@@ -90,30 +91,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={() => onNavigate(n.id)}
         >
           <Icon name={n.icon} />
-          <span className="nl">{n.label}</span>
+          <span className="nl desktop-label">{n.label}</span>
+          <span className="nl mobile-label">{n.shortLabel || n.label}</span>
         </button>
       ))}
 
-      <div className="navlbl">App</div>
-      {APP_NAV.map((n) => (
-        <button
-          key={n.id}
-          type="button"
-          className="nav press"
-          aria-current={page === n.id ? 'page' : undefined}
-          onClick={() => onNavigate(n.id)}
-        >
-          <Icon name={n.icon} />
-          <span className="nl">{n.label}</span>
-        </button>
-      ))}
+      <div className="navlbl desktop-only">App</div>
+      {APP_NAV.map((n) => {
+        const keepOnMobile = n.id === 'settings';
+        return (
+          <button
+            key={n.id}
+            type="button"
+            className={`nav press ${keepOnMobile ? '' : 'desktop-only'}`}
+            aria-current={
+              keepOnMobile && (page === 'settings' || page === 'appearance' || page === 'update' || page === 'privacy' || page === 'about')
+                ? 'page'
+                : page === n.id
+                  ? 'page'
+                  : undefined
+            }
+            onClick={() => onNavigate(n.id)}
+          >
+            <Icon name={n.icon} />
+            <span className="nl desktop-label">{n.label}</span>
+            <span className="nl mobile-label">{n.shortLabel || n.label}</span>
+          </button>
+        );
+      })}
 
-      <div style={{ flex: 1, minHeight: 8 }} />
+      <div className="desktop-only" style={{ flex: 1, minHeight: 8 }} />
 
       {devtools && (
         <button
           type="button"
-          className="nav press"
+          className="nav press desktop-only"
           aria-current={page === 'dev' ? 'page' : undefined}
           onClick={() => onNavigate('dev')}
         >
@@ -124,7 +136,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <button
         type="button"
-        className="nav press"
+        className="nav press desktop-only"
         aria-current={page === 'feedback' ? 'page' : undefined}
         onClick={() => onNavigate('feedback')}
       >
@@ -135,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {!isSoundcore && (
         <button
           type="button"
-          className="nav press"
+          className="nav press desktop-only"
           aria-current={page === 'test' ? 'page' : undefined}
           onClick={() => onNavigate('test')}
         >
@@ -144,7 +156,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       )}
 
-      <div className="connf">
+      <div className="connf desktop-only">
         <span className="cdot" aria-hidden="true" />
         <div className="txt">
           <div className="t">{modelName}</div>

@@ -14,6 +14,8 @@ interface OverviewPageProps {
   caps: ModelCapabilities;
   nowPlayingNode?: React.ReactNode;
   onOpenModelPicker: () => void;
+  onDetectEarphones: () => void;
+  onToggleConnect: () => void;
   onSetAnc: (mode: number) => void;
   onSetLevel: (lv: number) => void;
   onToggleSwitch: (key: 'll' | 'hq' | 'sp' | 'wind' | 'hp' | 'dual' | 'wearAuto' | 'bass') => void;
@@ -28,6 +30,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   caps,
   nowPlayingNode,
   onOpenModelPicker,
+  onDetectEarphones,
+  onToggleConnect,
   onSetAnc,
   onSetLevel,
   onToggleSwitch,
@@ -48,12 +52,25 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     <div className="page enter" data-page="overview">
       <div className="card budsw" style={{ '--i': 0 } as React.CSSProperties}>
         <div className="bwh">
+          <span className="cdot" aria-hidden="true" />
           <button type="button" className="mname press" onClick={onOpenModelPicker} title="Switch earbud model">
             <span>{model.name}</span>
             <Icon name="chev" className="dn" />
           </button>
           <span style={{ flex: 1 }} />
-          <span className="s">FW {state.firmware}</span>
+          <button type="button" className="btn press" onClick={onDetectEarphones} title="Detect paired earphones">
+            <Icon name="devices" />
+            <span>Detect</span>
+          </button>
+          <button
+            type="button"
+            className="btn icon press mobile-only"
+            aria-label={state.conn === 'on' ? 'Disconnect earbuds' : 'Connect earbuds'}
+            onClick={onToggleConnect}
+          >
+            <Icon name="power" />
+          </button>
+          <span className="s desktop-only">FW {state.firmware}</span>
         </div>
 
         <div className={`bwr ${caps.oneButton ? 'one' : ''}`}>

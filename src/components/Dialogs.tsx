@@ -18,6 +18,7 @@ import {
   GOLDEN_STOPS,
 } from '../lib/goldenSound';
 import { getKnownIssues } from '../lib/knownIssues';
+import { DetectedBluetoothDevice, matchModelByBluetoothName, openSystemBluetoothSettings, scanPairedEarphones } from '../lib/earbudScanner';
 import { AppStyle } from '../lib/types';
 
 /* ============ Model Picker Dialog ============ */
@@ -819,3 +820,195 @@ export const EqRenameDialog: React.FC<EqRenameDialogProps> = ({ open, styleMode,
     </Modal>
   );
 };
+
+/* ============ Earbud Bluetooth Detection Dialog ============ */
+interface EarbudDetectDialogProps {
+  open: boolean;
+  styleMode: AppStyle;
+  onClose: () => void;
+  onOpenManualPicker: () => void;
+  onSelectDetected: (device: DetectedBluetoothDevice, matchedModelId: string | null) => void;
+}
+
+export const EarbudDetectDialog: React.FC<EarbudDetectDialogProps> = ({
+  open,
+  styleMode,
+  onClose,
+  onOpenManualPicker,
+  onSelectDetected,
+}) => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [scan, setScan] = useState<Awaited<ReturnType<typeof scanPairedEarphones>> | null>(null);
+
+  const runScan = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await scanPairedEarphones();
+      setScan(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read Bluetooth devices.');
+      setScan(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (open) {
+      runScan();
+    } else {
+      setError(null);
+    }
+  }, [open]);
+
+  return (
+    <Modal open={open} onClose={onClose} title="Detect earphones" size="md" styleMode={styleMode}>
+      {loading && (
+        <div className="prose" style={{ textAlign: 'center', padding: '14px 0' }}>
+          Scanning paired Bluetooth devices...
+        </div>
+      )}
+
+      {!loading && error && (
+        <>
+          <div className="prose" style={{ textAlign: 'center' }}>
+            {error}
+          </div>
+          <div className="acts two">
+            <button type="button" className="btn press" onClick={onClose}>
+              Close
+            </button>
+            <button type="button" className="btn pri press" onClick={runScan}>
+              Try again
+            </button>
+          </div>
+        </>
+      )}
+
+      {!loading && !error && scan && !scan.native && (
+        <>
+          <div className="prose" style={{ textAlign: 'center' }}>
+            Web browsers cannot scan Classic Bluetooth earphones directly. Install the Android APK build on your phone to detect paired and connected earphones automatically.
+          </div>
+          <div className="acts two">
+            <button type="button" className="btn press" onClick={onClose}>
+              Close
+            </button>
+            <button
+              type="button"
+              className="btn pri press"
+              onClick={() => {
+                onClose();
+                onOpenManualPicker();
+              }}
+            >
+              Choose model
+            </button>
+          </div>
+        </>
+      )}
+
+      {!loading && !error && scan && scan.native && !scan.supported && (
+        <>
+          <div className="prose" style={{ textAlign: 'center' }}>
+            This device does not report Bluetooth support.
+          </div>
+          <div className="acts">
+            <button type="button" className="btn pri press" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </>
+      )}
+
+      {!loading && !error && scan && scan.native && scan.supported && scan.permissionDenied && (
+        <>
+          <div className="prose" style={{ textAlign: 'center' }}>
+            Nearby devices permission is required to read your paired earphones and their OS-reported battery level.
+          </div>
+          <div className="acts two">
+            <button type="button" className="btn press" onClick={onClose}>
+              Close
+            </button>
+            <button type="button" className="btn pri press" onClick={runScan}>
+              Allow &amp; rescan
+            </button>
+          </div>
+        </>
+      )}
+
+      {!loading && !error && scan && scan.native && scan.supported && !scan.permissionDenied && !scan.enabled && (
+        <>
+          <div className="prose" style={{ textAlign: 'center' }}>
+            Bluetooth is currently turned off. Turn it on in system settings, then tap Rescan.
+          </div>
+          <div className="acts two">
+            <button type="button" className="btn press" onClick={openSystemBluetoothSettings}>
+              Bluetooth settings
+            </button>
+            <button type="button" className="btn pri press" onClick={runScan}>
+              Rescan
+            </button>
+          </div>
+        </>
+      )}
+
+      {!loading && !error && scan && scan.native && scan.supported && !scan.permissionDenied && scan.enabled && (
+        <>
+          {scan.devices.length === 0 ? (
+            <div className="prose" style={{ textAlign: 'center' }}>
+              No paired Bluetooth devices found. Pair your earphones in Android Bluetooth settings first, then tap Rescan.
+            </div>
+          ) : (
+            <>
+              <div className="s" style={{ textAlign: 'center', marginTop: -4 }}>
+                Select your earphones to sync name, status, and OS battery %. Vendor ANC/EQ commands remain simulated until the native Bluetooth driver is added.
+              </div>
+              <div className="group opts scroll">
+                {scan.devices.map((d) => {
+                  const matched = matchModelByBluetoothName(d.name);
+                  const meta = [
+                    d.connected ? 'Connected' : 'Paired',
+                    d.battery != null ? `${d.battery}%` : null,
+                    matched ? `Matches ${matched.name}` : d.mac,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <button
+                      key={d.mac}
+                      type="button"
+                      className="row press"
+                      onClick={() => {
+                        onSelectDetected(d, matched ? matched.id : null);
+                        onClose();
+                      }}
+                    >
+                      <Icon name={d.isAudio ? 'budR' : 'devices'} />
+                      <div className="txt">
+                        <div className="t">{d.name}</div>
+                        <div className="s">{meta}</div>
+                      </div>
+                      <Icon name="chev" className="ch" />
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <div className="acts two">
+            <button type="button" className="btn press" onClick={openSystemBluetoothSettings}>
+              Bluetooth settings
+            </button>
+            <button type="button" className="btn pri press" onClick={runScan}>
+              Rescan
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+};
+

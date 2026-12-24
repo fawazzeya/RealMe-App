@@ -7,6 +7,7 @@ import { NowPlayingCard } from './components/NowPlayingCard';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import {
   ConfirmDialog,
+  EarbudDetectDialog,
   EqRenameDialog,
   FindBudsDialog,
   FitTestDialog,
@@ -17,6 +18,7 @@ import {
   PersonalizedAncDialog,
   PickDialog,
 } from './components/Dialogs';
+import { DetectedBluetoothDevice } from './lib/earbudScanner';
 import { OverviewPage } from './pages/OverviewPage';
 import { EqPage } from './pages/EqPage';
 import { HearingPage } from './pages/HearingPage';
@@ -71,6 +73,7 @@ const SC_GESTURE_OPTIONS = [
 type ActiveDialog =
   | null
   | { type: 'model' }
+  | { type: 'detect' }
   | { type: 'spatial' }
   | { type: 'lang' }
   | { type: 'corner' }
@@ -746,6 +749,8 @@ export const App: React.FC = () => {
                     />
                   }
                   onOpenModelPicker={() => setDialog({ type: 'model' })}
+                  onDetectEarphones={() => setDialog({ type: 'detect' })}
+                  onToggleConnect={handleToggleConnect}
                   onSetAnc={handleSetAnc}
                   onSetLevel={handleSetLevel}
                   onToggleSwitch={handleToggleSwitch}
@@ -929,8 +934,8 @@ export const App: React.FC = () => {
                 <SettingsPage
                   state={state}
                   onUpdate={update}
+                  onNavigate={navigate}
                   onOpenLangPicker={() => setDialog({ type: 'lang' })}
-                  onOpenCornerPicker={() => setDialog({ type: 'corner' })}
                   onOpenAncConnPicker={() => setDialog({ type: 'ancConn' })}
                   onOpenKnownIssues={() => setDialog({ type: 'knownIssues' })}
                 />
@@ -1007,6 +1012,41 @@ export const App: React.FC = () => {
               currentModelId={state.model}
               onClose={() => setDialog(null)}
               onSelect={handleSelectModel}
+            />
+
+            <EarbudDetectDialog
+              open={dialog?.type === 'detect'}
+              styleMode={state.style}
+              onClose={() => setDialog(null)}
+              onOpenManualPicker={() => setDialog({ type: 'model' })}
+              onSelectDetected={(device: DetectedBluetoothDevice, matchedModelId: string | null) => {
+                const nextModelId = matchedModelId || state.model;
+                const nextModel = findModel(nextModelId);
+                const nextCaps = getCapabilities(nextModel);
+                setState((prev) => ({
+                  ...prev,
+                  model: nextModelId,
+                  conn: device.connected ? 'on' : 'off',
+                  anc: nextCaps.ancModes[prev.anc] ? prev.anc : Math.max(0, nextCaps.ancModes.indexOf(true)),
+                  battery:
+                    device.battery != null
+                      ? { L: device.battery, C: prev.battery.C, R: device.battery }
+                      : prev.battery,
+                  page:
+                    nextModel.isSoundcore && (prev.page === 'hearing' || prev.page === 'test')
+                      ? 'overview'
+                      : prev.page,
+                }));
+                addLog(
+                  'RX',
+                  `Detected ${device.name} (${device.mac}) · ${device.connected ? 'connected' : 'paired'}${device.battery != null ? ` · OS battery ${device.battery}%` : ''}`
+                );
+                const batNote = device.battery != null ? ` · ${device.battery}%` : '';
+                const matchNote = matchedModelId ? ` (matched ${nextModel.name})` : '';
+                notify(
+                  `${device.name}${batNote}${matchNote} — ANC/EQ controls remain simulated`
+                );
+              }}
             />
 
             <PickDialog<number>
