@@ -45,6 +45,7 @@ interface EarbudScannerNative {
   }>;
   openBluetoothSettings(): Promise<void>;
   connectControl(opts?: { mac?: string }): Promise<{ ok: boolean; mac?: string; reason?: string }>;
+  connectAudio(opts?: { mac?: string }): Promise<{ ok: boolean; mac?: string; name?: string; reason?: string }>;
   disconnectControl(opts?: { mac?: string }): Promise<{ ok: boolean; audioRequested?: boolean }>;
   queryAnc(): Promise<{ ok: boolean }>;
   setAncMode(opts: { mode: number; mac?: string }): Promise<{ ok: boolean; connecting?: boolean; reason?: string }>;
@@ -105,6 +106,17 @@ export async function connectNativeControl(mac?: string): Promise<{ ok: boolean;
     return await EarbudScanner.connectControl(mac ? { mac } : undefined);
   } catch {
     return { ok: false, reason: 'Failed to open Bluetooth control channel' };
+  }
+}
+
+export async function connectNativeEarbuds(
+  mac?: string
+): Promise<{ ok: boolean; mac?: string; name?: string; reason?: string }> {
+  if (!isNativeAndroid()) return { ok: false };
+  try {
+    return await EarbudScanner.connectAudio(mac ? { mac } : undefined);
+  } catch {
+    return { ok: false, reason: 'Failed to reconnect earbuds' };
   }
 }
 

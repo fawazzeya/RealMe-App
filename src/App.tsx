@@ -15,6 +15,7 @@ import {
 } from './components/Dialogs';
 import {
   connectNativeControl,
+  connectNativeEarbuds,
   DetectedBluetoothDevice,
   disconnectNativeControl,
   isNativeAndroid,
@@ -57,18 +58,6 @@ import {
 } from './lib/strings';
 import { AppState, PacketLogEntry, PageId } from './lib/types';
 
-const SC_GESTURE_OPTIONS = [
-  { value: 'none', label: 'No action' },
-  { value: 'playPause', label: 'Play/Pause' },
-  { value: 'next', label: 'Next track' },
-  { value: 'previous', label: 'Previous track' },
-  { value: 'volUp', label: 'Volume up' },
-  { value: 'volDown', label: 'Volume down' },
-  { value: 'assistant', label: 'Voice assistant' },
-  { value: 'noiseMode', label: 'Ambient sound' },
-  { value: 'adaptive', label: 'Adaptive' },
-];
-
 type ActiveDialog =
   | null
   | { type: 'model' }
@@ -76,9 +65,6 @@ type ActiveDialog =
   | { type: 'spatial' }
   | { type: 'lang' }
   | { type: 'ancConn' }
-  | { type: 'oppoGest'; side: 'L' | 'R'; rowId: number }
-  | { type: 'scGest'; side: 0 | 1; key: 'single' | 'double' | 'triple' | 'hold' }
-  | { type: 'holdCycle' }
   | { type: 'scCycle' }
   | { type: 'find' }
   | { type: 'fit' }
@@ -133,7 +119,13 @@ export const App: React.FC = () => {
   const toastTimer = useRef<number | null>(null);
   const appRef = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<ActiveDialog>(null);
-  const [activeDeviceMac, setActiveDeviceMac] = useState<string | null>(null);
+  const [activeDeviceMac, setActiveDeviceMac] = useState<string | null>(() => {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem('qb-last-mac') : null;
+    } catch {
+      return null;
+    }
+  });
   const pendingAncRef = useRef<number | null>(null);
   const protocolConnectedRef = useRef(false);
 
@@ -195,6 +187,13 @@ export const App: React.FC = () => {
       const nextCaps = getCapabilities(nextModel);
       const bat = batteryFromDevice(device);
       setActiveDeviceMac(device.mac || null);
+      if (device.mac) {
+        try {
+          localStorage.setItem('qb-last-mac', device.mac);
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
       setState((prev) => ({
         ...prev,
         model: nextModelId,
@@ -395,14 +394,36 @@ export const App: React.FC = () => {
       setState((prev) => ({ ...prev, conn: 'connecting' }));
       try {
         const scan = await scanPairedEarphones();
-        const target =
-          (activeDeviceMac && scan.devices.find((d) => d.mac === activeDeviceMac)) ||
+        const savedMac = activeDeviceMac;
+        const alreadyConnected =
+          (savedMac && scan.devices.find((d) => d.mac === savedMac && d.connected)) ||
           scan.devices.find((d) => d.connected && d.isAudio) ||
           scan.devices.find((d) => d.connected);
-        if (target) {
-          const matched = matchModelByBluetoothName(target.name);
-          applyDetectedDevice(target, matched ? matched.id : null, false);
-          connectNativeControl(target.mac).catch(() => {});
+
+        if (alreadyConnected) {
+          const matched = matchModelByBluetoothName(alreadyConnected.name);
+          applyDetectedDevice(alreadyConnected, matched ? matched.id : null, false);
+          connectNativeControl(alreadyConnected.mac).catch(() => {});
+          return;
+        }
+
+        // Not connected yet: reconnect the saved/paired earbuds over A2DP + Headset + RFCOMM
+        const candidate =
+          (savedMac && scan.devices.find((d) => d.mac === savedMac)) ||
+          scan.devices.find((d) => d.isAudio);
+        if (candidate) {
+          const res = await connectNativeEarbuds(candidate.mac);
+          if (res.ok) {
+            const matched = matchModelByBluetoothName(candidate.name);
+            applyDetectedDevice({ ...candidate, connected: true }, matched ? matched.id : null, true);
+            notify(`Reconnecting to ${candidate.name}…`);
+            window.setTimeout(() => {
+              syncNativeState();
+            }, 1600);
+          } else {
+            setState((prev) => ({ ...prev, conn: 'off' }));
+            notify(res.reason || 'Could not reconnect earbuds');
+          }
         } else {
           setState((prev) => ({ ...prev, conn: 'off', battery: { L: null, C: null, R: null } }));
           setDialog({ type: 'detect' });
@@ -669,13 +690,35 @@ export const App: React.FC = () => {
             <GesturesPage
               state={state}
               caps={caps}
-              onPickOppoGesture={(side, rowId) => setDialog({ type: 'oppoGest', side, rowId })}
-              onOpenHoldCycle={() => setDialog({ type: 'holdCycle' })}
-              onToggleBothHoldGame={() =>
-                update({ bothHoldGame: !state.bothHoldGame }, `Hold both game mode: ${!state.bothHoldGame ? 'on' : 'off'}`)
-              }
+              onChangeOppoGesture={(side, rowId, val) => {
+                const row = OPPO_GESTURE_ROWS.find((r) => r.id === rowId);
+                setState((prev) => {
+                  const next = [...prev.gest[side]];
+                  next[rowId] = val;
+                  return { ...prev, gest: { ...prev.gest, [side]: next } };
+                });
+                addLog('TX', `Gesture ${side} ${row?.label || rowId}: ${OPPO_GESTURE_ACTIONS[val] || val}`);
+              }}
+              onChangeHoldCycle={(holdCycle) => update({ holdCycle }, `Hold cycle: ${holdCycle.join('/')}`)}
               onUpdateScButtonsHalf={(buttonsHalf) => updateSc({ buttonsHalf })}
-              onPickScGesture={(side, key) => setDialog({ type: 'scGest', side, key })}
+              onChangeScGesture={(side, key, val) => {
+                setState((prev) => {
+                  const half = prev.sc.buttonsHalf;
+                  const pair: [string, string] = [...prev.sc.buttons[half][key]] as [string, string];
+                  pair[side] = val;
+                  return {
+                    ...prev,
+                    sc: {
+                      ...prev.sc,
+                      buttons: {
+                        ...prev.sc.buttons,
+                        [half]: { ...prev.sc.buttons[half], [key]: pair },
+                      },
+                    },
+                  };
+                });
+                addLog('TX', `Soundcore button ${side === 0 ? 'L' : 'R'} ${key}: ${val}`);
+              }}
               onResetScGestures={() => {
                 updateSc(
                   {
@@ -891,74 +934,6 @@ export const App: React.FC = () => {
           options={ANC_CONN_OPTS.map(([k, label]) => ({ value: k, label }))}
           onClose={() => setDialog(null)}
           onSelect={(ancOnConnect) => update({ ancOnConnect })}
-        />
-
-        {dialog?.type === 'oppoGest' && (() => {
-          const row = OPPO_GESTURE_ROWS.find((r) => r.id === dialog.rowId)!;
-          return (
-            <PickDialog<string>
-              open
-              styleMode={state.style}
-              title={`${dialog.side === 'L' ? 'Left' : 'Right'} · ${row.label}`}
-              value={state.gest[dialog.side][dialog.rowId]}
-              options={row.options.map((k) => ({ value: k, label: OPPO_GESTURE_ACTIONS[k] || k }))}
-              onClose={() => setDialog(null)}
-              onSelect={(val) => {
-                setState((prev) => {
-                  const next = [...prev.gest[dialog.side]];
-                  next[dialog.rowId] = val;
-                  return { ...prev, gest: { ...prev.gest, [dialog.side]: next } };
-                });
-                addLog('TX', `Gesture ${dialog.side} ${row.label}: ${OPPO_GESTURE_ACTIONS[val] || val}`);
-              }}
-            />
-          );
-        })()}
-
-        {dialog?.type === 'scGest' && (
-          <PickDialog<string>
-            open
-            styleMode={state.style}
-            title={`${dialog.side === 0 ? 'Left' : 'Right'} · ${dialog.key}`}
-            value={state.sc.buttons[state.sc.buttonsHalf][dialog.key][dialog.side]}
-            options={SC_GESTURE_OPTIONS}
-            onClose={() => setDialog(null)}
-            onSelect={(val) => {
-              setState((prev) => {
-                const half = prev.sc.buttonsHalf;
-                const pair: [string, string] = [...prev.sc.buttons[half][dialog.key]] as [string, string];
-                pair[dialog.side] = val;
-                return {
-                  ...prev,
-                  sc: {
-                    ...prev.sc,
-                    buttons: {
-                      ...prev.sc.buttons,
-                      [half]: { ...prev.sc.buttons[half], [dialog.key]: pair },
-                    },
-                  },
-                };
-              });
-              addLog('TX', `Soundcore button ${dialog.side === 0 ? 'L' : 'R'} ${dialog.key}: ${val}`);
-            }}
-          />
-        )}
-
-        <MultiPickDialog
-          open={dialog?.type === 'holdCycle'}
-          styleMode={state.style}
-          title="Press and hold cycle"
-          subtitle="Choose at least 2 modes to cycle between"
-          minSelected={2}
-          selected={state.holdCycle}
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'anc', label: 'Noise cancellation' },
-            { value: 'adaptive', label: 'Adaptive' },
-            { value: 'transp', label: 'Transparency' },
-          ]}
-          onClose={() => setDialog(null)}
-          onSave={(holdCycle) => update({ holdCycle }, `Hold cycle: ${holdCycle.join('/')}`)}
         />
 
         <MultiPickDialog

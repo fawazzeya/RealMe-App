@@ -1,4 +1,4 @@
-export const APP_VERSION = '6.7.4';
+export const APP_VERSION = '6.7.5';
 
 export const LANGS = [
   'System default',
@@ -150,4 +150,4 @@ export const ABOUT_LICENSE_BODY =
   'QuickBuds is free software under the GNU General Public License v3.0. It builds on the open reverse-engineering work of OppoPodsManager, OppoPods and Pods-Protocol-Reverse-Engineering; the full credits are on GitHub.';
 
 export const PRIVACY_BODY =
-  'Once a day QuickBuds sends its platform, its version number (for example "Web 6.7.4") and a random install ID to count active users. The ID ties to no device, account or address, and the app sends no earbud data. Reports carry the same ID and are sent only when you send them.';
+  'Once a day QuickBuds sends its platform, its version number (for example "Web 6.7.5") and a random install ID to count active users. The ID ties to no device, account or address, and the app sends no earbud data. Reports carry the same ID and are sent only when you send them.';

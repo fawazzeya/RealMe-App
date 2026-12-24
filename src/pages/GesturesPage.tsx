@@ -24,25 +24,30 @@ const SC_ROWS: Array<{ key: 'single' | 'double' | 'triple' | 'hold'; icon: strin
   { key: 'hold', icon: 'hold', label: 'Hold' },
 ];
 
+const HOLD_CYCLE_OPTIONS = [
+  { value: 'off', label: 'Off' },
+  { value: 'anc', label: 'ANC' },
+  { value: 'adaptive', label: 'Adaptive' },
+  { value: 'transp', label: 'Transparency' },
+];
+
 interface GesturesPageProps {
   state: AppState;
   caps: ModelCapabilities;
-  onPickOppoGesture: (side: 'L' | 'R', rowId: number) => void;
-  onOpenHoldCycle: () => void;
-  onToggleBothHoldGame: () => void;
+  onChangeOppoGesture: (side: 'L' | 'R', rowId: number, value: string) => void;
+  onChangeHoldCycle: (next: string[]) => void;
   onUpdateScButtonsHalf: (half: 'both' | 'alone') => void;
-  onPickScGesture: (side: 0 | 1, key: 'single' | 'double' | 'triple' | 'hold') => void;
+  onChangeScGesture: (side: 0 | 1, key: 'single' | 'double' | 'triple' | 'hold', value: string) => void;
   onResetScGestures: () => void;
 }
 
 export const GesturesPage: React.FC<GesturesPageProps> = ({
   state,
   caps,
-  onPickOppoGesture,
-  onOpenHoldCycle,
-  onToggleBothHoldGame,
+  onChangeOppoGesture,
+  onChangeHoldCycle,
   onUpdateScButtonsHalf,
-  onPickScGesture,
+  onChangeScGesture,
   onResetScGestures,
 }) => {
   if (caps.isSoundcore) {
@@ -102,22 +107,28 @@ export const GesturesPage: React.FC<GesturesPageProps> = ({
                     </div>
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="sel press"
-                      onClick={() => onPickScGesture(0, r.key)}
+                    <select
+                      className="sel"
+                      aria-label={`Left ${r.label}`}
+                      value={map[r.key][0]}
+                      onChange={(e) => onChangeScGesture(0, r.key, e.target.value)}
                     >
-                      {SC_ACTION_LABELS[map[r.key][0]] || map[r.key][0]}
-                    </button>
+                      {Object.entries(SC_ACTION_LABELS).map(([val, lbl]) => (
+                        <option key={val} value={val}>{lbl}</option>
+                      ))}
+                    </select>
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="sel press"
-                      onClick={() => onPickScGesture(1, r.key)}
+                    <select
+                      className="sel"
+                      aria-label={`Right ${r.label}`}
+                      value={map[r.key][1]}
+                      onChange={(e) => onChangeScGesture(1, r.key, e.target.value)}
                     >
-                      {SC_ACTION_LABELS[map[r.key][1]] || map[r.key][1]}
-                    </button>
+                      {Object.entries(SC_ACTION_LABELS).map(([val, lbl]) => (
+                        <option key={val} value={val}>{lbl}</option>
+                      ))}
+                    </select>
                   </td>
                 </tr>
               ))}
@@ -130,9 +141,15 @@ export const GesturesPage: React.FC<GesturesPageProps> = ({
 
   const idleRows = OPPO_GESTURE_ROWS.filter((r) => r.section === 'idle');
   const callRows = OPPO_GESTURE_ROWS.filter((r) => r.section === 'call');
-  const holdSummary = state.holdCycle
-    .map((k) => (k === 'off' ? 'Off' : k === 'anc' ? 'ANC' : k === 'adaptive' ? 'Adaptive' : 'Transparency'))
-    .join(' / ');
+
+  const toggleHoldMode = (val: string) => {
+    if (state.holdCycle.includes(val)) {
+      if (state.holdCycle.length <= 2) return;
+      onChangeHoldCycle(state.holdCycle.filter((x) => x !== val));
+    } else {
+      onChangeHoldCycle([...state.holdCycle, val]);
+    }
+  };
 
   return (
     <div className="page enter" data-page="gestures">
@@ -174,23 +191,29 @@ export const GesturesPage: React.FC<GesturesPageProps> = ({
                   </div>
                 </td>
                 <td>
-                  <button
-                    type="button"
-                    className="sel press"
-                    onClick={() => onPickOppoGesture('L', row.id)}
+                  <select
+                    className="sel"
+                    aria-label={`${caps.oneButton ? 'Neckband' : 'Left'} ${row.label}`}
+                    value={state.gest.L[row.id]}
+                    onChange={(e) => onChangeOppoGesture('L', row.id, e.target.value)}
                   >
-                    {OPPO_GESTURE_ACTIONS[state.gest.L[row.id]] || 'No action'}
-                  </button>
+                    {row.options.map((k) => (
+                      <option key={k} value={k}>{OPPO_GESTURE_ACTIONS[k] || k}</option>
+                    ))}
+                  </select>
                 </td>
                 {!caps.oneButton && (
                   <td>
-                    <button
-                      type="button"
-                      className="sel press"
-                      onClick={() => onPickOppoGesture('R', row.id)}
+                    <select
+                      className="sel"
+                      aria-label={`Right ${row.label}`}
+                      value={state.gest.R[row.id]}
+                      onChange={(e) => onChangeOppoGesture('R', row.id, e.target.value)}
                     >
-                      {OPPO_GESTURE_ACTIONS[state.gest.R[row.id]] || 'No action'}
-                    </button>
+                      {row.options.map((k) => (
+                        <option key={k} value={k}>{OPPO_GESTURE_ACTIONS[k] || k}</option>
+                      ))}
+                    </select>
                   </td>
                 )}
               </tr>
@@ -208,23 +231,29 @@ export const GesturesPage: React.FC<GesturesPageProps> = ({
                   </div>
                 </td>
                 <td>
-                  <button
-                    type="button"
-                    className="sel press"
-                    onClick={() => onPickOppoGesture('L', row.id)}
+                  <select
+                    className="sel"
+                    aria-label={`${caps.oneButton ? 'Neckband' : 'Left'} ${row.label}`}
+                    value={state.gest.L[row.id]}
+                    onChange={(e) => onChangeOppoGesture('L', row.id, e.target.value)}
                   >
-                    {OPPO_GESTURE_ACTIONS[state.gest.L[row.id]] || 'No action'}
-                  </button>
+                    {row.options.map((k) => (
+                      <option key={k} value={k}>{OPPO_GESTURE_ACTIONS[k] || k}</option>
+                    ))}
+                  </select>
                 </td>
                 {!caps.oneButton && (
                   <td>
-                    <button
-                      type="button"
-                      className="sel press"
-                      onClick={() => onPickOppoGesture('R', row.id)}
+                    <select
+                      className="sel"
+                      aria-label={`Right ${row.label}`}
+                      value={state.gest.R[row.id]}
+                      onChange={(e) => onChangeOppoGesture('R', row.id, e.target.value)}
                     >
-                      {OPPO_GESTURE_ACTIONS[state.gest.R[row.id]] || 'No action'}
-                    </button>
+                      {row.options.map((k) => (
+                        <option key={k} value={k}>{OPPO_GESTURE_ACTIONS[k] || k}</option>
+                      ))}
+                    </select>
                   </td>
                 )}
               </tr>
@@ -233,15 +262,27 @@ export const GesturesPage: React.FC<GesturesPageProps> = ({
         </table>
       </div>
 
-      <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
-        <button type="button" className="row press" onClick={onOpenHoldCycle}>
-          <Icon name="anc" />
-          <div className="txt">
-            <div className="t">Press and hold noise cycle</div>
-            <div className="s">{holdSummary || 'Select at least 2 modes'}</div>
-          </div>
-          <Icon name="chev" className="ch" />
-        </button>
+      <div className="card pad" style={{ '--i': 2, display: 'flex', flexDirection: 'column', gap: 10 } as React.CSSProperties}>
+        <div>
+          <div className="t">Press and hold noise cycle</div>
+          <div className="s">Keep at least 2 modes selected</div>
+        </div>
+        <div className="chips">
+          {HOLD_CYCLE_OPTIONS.map((opt) => {
+            const active = state.holdCycle.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className="chip press"
+                aria-pressed={active}
+                onClick={() => toggleHoldMode(opt.value)}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

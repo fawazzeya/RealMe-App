@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EarbudsArt } from '../components/EarbudsArt';
 import { Icon } from '../components/Icon';
 import { Switch } from '../components/Switch';
@@ -45,18 +45,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
   onOpenFirmware,
   onUpdate,
   onUpdateSc,
-  onToggleDeviceConn,
-  onForgetDevice,
-  onAddDevice,
 }) => {
-  const [newDev, setNewDev] = useState('');
-
-  const add = () => {
-    const clean = newDev.trim();
-    if (!clean) return;
-    onAddDevice(clean);
-    setNewDev('');
-  };
 
   const batValues = [state.battery.L, state.battery.R].filter((v): v is number => v != null);
   const topBatteryPct = batValues.length
@@ -540,73 +529,6 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
           </div>
         )}
       </div>
-
-      {caps.hasDual && (
-        <div className={`card dualw ${state.dual ? '' : 'off'}`} style={{ '--i': 3 } as React.CSSProperties}>
-          <div className="row">
-            <span className="rm-row-ic"><Icon name="devices" /></span>
-            <div className="txt">
-              <div className="t">{caps.isTriple ? 'Triple connection' : 'Dual connection'}</div>
-              <div className="s">Manage paired devices</div>
-            </div>
-            <Switch
-              checked={state.dual}
-              onChange={() => onUpdate({ dual: !state.dual }, `Dual connection: ${!state.dual ? 'on' : 'off'}`)}
-              label="Dual connection"
-            />
-          </div>
-
-          <div className="devs">
-            {state.devices.length === 0 ? (
-              <div className="devempty">
-                <Icon name="devices" />
-                <div className="s">No paired devices</div>
-              </div>
-            ) : (
-              state.devices.map((d) => (
-                <div key={d.id} className="dev">
-                  <span className="dd" style={{ opacity: d.connected ? 1 : 0.25 }} />
-                  <div className="txt">
-                    <div className="t">{d.name}</div>
-                    <div className="s mono">{d.mac}</div>
-                  </div>
-                  <button
-                    type="button"
-                    className={`btn press ${d.connected ? 'pri' : ''}`}
-                    onClick={() => onToggleDeviceConn(d.id)}
-                  >
-                    {d.connected ? 'Connected' : 'Connect'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn icon devx press"
-                    aria-label={`Forget ${d.name}`}
-                    onClick={() => onForgetDevice(d.id)}
-                  >
-                    <Icon name="x" />
-                  </button>
-                </div>
-              ))
-            )}
-            <div className="dev add" style={{ gap: 8 }}>
-              <input
-                type="text"
-                className="field"
-                style={{ height: 34, fontSize: 12.5 }}
-                placeholder="Add paired device..."
-                value={newDev}
-                onChange={(e) => setNewDev(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') add();
-                }}
-              />
-              <button type="button" className="btn press" onClick={add}>
-                Add
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <div className="group rm-quick-group" style={{ '--i': 4 } as React.CSSProperties}>
         <button type="button" className="row press" onClick={onOpenFirmware}>

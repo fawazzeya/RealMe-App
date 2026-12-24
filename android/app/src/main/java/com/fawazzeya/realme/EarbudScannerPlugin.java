@@ -320,6 +320,96 @@ public class EarbudScannerPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    @PluginMethod
+    public void connectAudio(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            getPermissionState("bluetooth") != PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "Grant Bluetooth permission via Detect first");
+            call.resolve(ret);
+            return;
+        }
+        String mac = call.getString("mac", "");
+        BluetoothDevice target = findBondedDeviceAllowDisconnected(mac);
+        if (target == null) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "No paired earbuds found");
+            call.resolve(ret);
+            return;
+        }
+        connectBluetoothProfiles(target);
+        if (opoClient != null) {
+            opoClient.connect(target);
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("mac", safeAddress(target));
+        ret.put("name", safeName(target) != null ? safeName(target) : "");
+        call.resolve(ret);
+    }
+
+    private void connectBluetoothProfiles(final BluetoothDevice device) {
+        if (device == null) return;
+        try {
+            BluetoothManager manager = (BluetoothManager) getContext().getSystemService(Context.BLUETOOTH_SERVICE);
+            final BluetoothAdapter adapter = manager != null ? manager.getAdapter() : BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null) return;
+
+            int[] profiles = new int[] { BluetoothProfile.A2DP, BluetoothProfile.HEADSET };
+            for (final int profileType : profiles) {
+                adapter.getProfileProxy(getContext(), new BluetoothProfile.ServiceListener() {
+                    @Override
+                    public void onServiceConnected(int profile, BluetoothProfile proxy) {
+                        try {
+                            Method connect = proxy.getClass().getMethod("connect", BluetoothDevice.class);
+                            connect.invoke(proxy, device);
+                        } catch (Exception ignored) {
+                            // Some OEMs/Android versions restrict non-system profile connect
+                        } finally {
+                            try {
+                                adapter.closeProfileProxy(profile, proxy);
+                            } catch (Exception ignored) {}
+                        }
+                    }
+
+                    @Override
+                    public void onServiceDisconnected(int profile) {}
+                }, profileType);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private BluetoothDevice findBondedDeviceAllowDisconnected(String mac) {
+        try {
+            BluetoothManager manager = (BluetoothManager) getContext().getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = manager != null ? manager.getAdapter() : BluetoothAdapter.getDefaultAdapter();
+            if (adapter == null || !adapter.isEnabled()) return null;
+            Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+            if (bonded == null) return null;
+
+            if (mac != null && !mac.isEmpty()) {
+                for (BluetoothDevice d : bonded) {
+                    if (mac.equalsIgnoreCase(safeAddress(d))) return d;
+                }
+            }
+            for (BluetoothDevice d : bonded) {
+                String name = safeName(d);
+                if (name != null && isDeviceConnected(d) && isAudioDevice(d, name)) {
+                    return d;
+                }
+            }
+            for (BluetoothDevice d : bonded) {
+                String name = safeName(d);
+                if (name != null && isAudioDevice(d, name)) {
+                    return d;
+                }
+            }
+        } catch (SecurityException ignored) {}
+        return null;
+    }
+
     private void disconnectBluetoothProfiles(final BluetoothDevice device) {
         if (device == null) return;
         try {

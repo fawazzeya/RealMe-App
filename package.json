@@ -1,7 +1,7 @@
 {
   "name": "quickbuds-web",
   "private": true,
-  "version": "6.7.4",
+  "version": "6.7.5",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
