@@ -168,17 +168,34 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
         </button>
 
-        <div className={`rm-bat${caps.oneButton ? ' one' : ''}`}>
-          {caps.oneButton ? (
-            <BatteryMeter label="Neckband" pct={state.battery.L} tone="bud" />
-          ) : (
-            <>
-              <BatteryMeter badge="L" label="" pct={state.battery.L} tone="bud" />
-              <BatteryMeter badge="R" label="" pct={state.battery.R} tone="bud" />
-              <BatteryMeter label="Case" pct={state.battery.C} tone="case" />
-            </>
-          )}
-        </div>
+        {(() => {
+          if (caps.oneButton) {
+            return state.battery.L != null ? (
+              <div className="rm-bat one">
+                <BatteryMeter label="Neckband" pct={state.battery.L} tone="bud" />
+              </div>
+            ) : (
+              <div className="rm-bat-empty">Battery level not reported by this device</div>
+            );
+          }
+
+          const hasL = state.battery.L != null;
+          const hasR = state.battery.R != null;
+          const hasC = state.battery.C != null;
+          const count = (hasL ? 1 : 0) + (hasR ? 1 : 0) + (hasC ? 1 : 0);
+
+          if (count === 0) {
+            return <div className="rm-bat-empty">Battery level not reported by this device</div>;
+          }
+
+          return (
+            <div className={`rm-bat${count === 1 ? ' one' : count === 2 ? ' two' : ''}`}>
+              {hasL && <BatteryMeter badge="L" label="" pct={state.battery.L} tone="bud" />}
+              {hasR && <BatteryMeter badge="R" label="" pct={state.battery.R} tone="bud" />}
+              {hasC && <BatteryMeter label="Case" pct={state.battery.C} tone="case" />}
+            </div>
+          );
+        })()}
 
         {batteryNote && <div className="rm-bat-note">{batteryNote}</div>}
       </div>

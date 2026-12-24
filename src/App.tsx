@@ -49,7 +49,7 @@ import {
   OPPO_PRESETS,
   SC_PRESETS,
 } from './lib/strings';
-import { AppState, AppStyle, BuiltinTheme, PacketLogEntry, PageId } from './lib/types';
+import { AppState, PacketLogEntry, PageId } from './lib/types';
 
 const SC_GESTURE_OPTIONS = [
   { value: 'none', label: 'No action' },
@@ -285,9 +285,9 @@ export const App: React.FC = () => {
     () =>
       resolvePalette({
         colorMode: state.colorMode === 'song' && songSeed == null ? 'accent' : state.colorMode,
-        theme: state.theme,
-        auto: state.auto,
-        autoDark: state.autoDark,
+        theme: 'white',
+        auto: false,
+        autoDark: 'dark',
         sysLight,
         accent: state.accent,
         presets: state.presets,
@@ -297,9 +297,6 @@ export const App: React.FC = () => {
       }),
     [
       state.colorMode,
-      state.theme,
-      state.auto,
-      state.autoDark,
       sysLight,
       state.accent,
       state.presets,
@@ -310,11 +307,11 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
-    applyPalette(palette, state.style, state.glassBg, model.isSoundcore ? 'soundcore' : 'oppo');
-    setDotStyle(state.style);
+    applyPalette(palette, 'material', state.glassBg, model.isSoundcore ? 'soundcore' : 'oppo');
+    setDotStyle('material');
     document.documentElement.classList.toggle('off', state.conn !== 'on');
     document.documentElement.classList.toggle('cing', state.conn === 'connecting');
-  }, [palette, state.style, state.glassBg, model.isSoundcore, state.conn]);
+  }, [palette, state.glassBg, model.isSoundcore, state.conn]);
 
   useEffect(() => {
     if (state.style !== 'pixel' || !appRef.current) return;
@@ -449,21 +446,6 @@ export const App: React.FC = () => {
     [addLog, model.isSoundcore, notify]
   );
 
-  const handleChangeStyle = (style: AppStyle, ev: React.MouseEvent<HTMLButtonElement>) => {
-    revealThemeChange(ev, () => setState((prev) => ({ ...prev, style })));
-  };
-
-  const handleChangeTheme = (theme: BuiltinTheme, ev: React.MouseEvent<HTMLButtonElement>) => {
-    revealThemeChange(ev, () =>
-      setState((prev) => ({
-        ...prev,
-        theme,
-        auto: false,
-        autoDark: theme === 'white' ? prev.autoDark : theme,
-      }))
-    );
-  };
-
   const handleSelectOppoPreset = (name: string) => {
     const isTen = caps.eqFreqs.length >= 10;
     const base = isTen ? OPPO_PRESET_10 : OPPO_PRESETS;
@@ -478,10 +460,12 @@ export const App: React.FC = () => {
       while (gains.length < caps.eqFreqs.length) gains.push(0);
       gains[index] = value;
       const eqCustomGains = { ...prev.eqCustomGains };
-      if (prev.eqCustom.includes(prev.eqPreset)) {
+      const isNamedCustom = prev.eqCustom.includes(prev.eqPreset);
+      const nextPreset = isNamedCustom ? prev.eqPreset : 'Custom';
+      if (isNamedCustom) {
         eqCustomGains[prev.eqPreset] = gains;
       }
-      return { ...prev, gains, eqCustomGains };
+      return { ...prev, eqPreset: nextPreset, gains, eqCustomGains };
     });
   };
 
@@ -716,14 +700,11 @@ export const App: React.FC = () => {
               }}
               onUpdate={update}
               onNavigate={navigate}
-              onChangeTheme={handleChangeTheme}
-              onChangeStyle={handleChangeStyle}
-              onToggleAuto={() => update({ auto: !state.auto })}
               onToggleSongColors={() => {
                 revealThemeChange(null, () =>
                   setState((prev) => ({
                     ...prev,
-                    colorMode: prev.colorMode === 'song' ? 'wallpaper' : 'song',
+                    colorMode: prev.colorMode === 'song' ? 'accent' : 'song',
                   }))
                 );
               }}

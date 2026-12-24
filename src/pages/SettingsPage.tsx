@@ -1,23 +1,8 @@
 import React from 'react';
 import { Icon } from '../components/Icon';
-import { Segmented } from '../components/Segmented';
 import { Switch } from '../components/Switch';
-import { BUILTIN } from '../lib/palette';
 import { ANC_CONN_OPTS, LANGS } from '../lib/strings';
-import { AppState, AppStyle, BuiltinTheme, PageId } from '../lib/types';
-
-const STYLES: Array<{ id: AppStyle; label: string }> = [
-  { id: 'material', label: 'Material' },
-  { id: 'quickbuds', label: 'QuickBuds' },
-  { id: 'pixel', label: 'Pixel' },
-  { id: 'glass', label: 'Glass' },
-];
-
-const BUILTIN_THEMES: Array<{ id: BuiltinTheme; label: string }> = [
-  { id: 'oled', label: 'OLED' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'white', label: 'White' },
-];
+import { AppState, PageId } from '../lib/types';
 
 interface SettingsPageProps {
   state: AppState;
@@ -29,9 +14,6 @@ interface SettingsPageProps {
   };
   onUpdate: (patch: Partial<AppState>, logMsg?: string) => void;
   onNavigate: (page: PageId) => void;
-  onChangeTheme: (theme: BuiltinTheme, ev: React.MouseEvent<HTMLButtonElement>) => void;
-  onChangeStyle: (style: AppStyle, ev: React.MouseEvent<HTMLButtonElement>) => void;
-  onToggleAuto: () => void;
   onToggleSongColors: () => void;
   onOpenLangPicker: () => void;
   onOpenAncConnPicker: () => void;
@@ -43,9 +25,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   nativeMedia,
   onUpdate,
   onNavigate,
-  onChangeTheme,
-  onChangeStyle,
-  onToggleAuto,
   onToggleSongColors,
   onOpenLangPicker,
   onOpenAncConnPicker,
@@ -68,43 +47,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </div>
 
       <div className="group" style={{ '--i': 1 } as React.CSSProperties}>
-        <div className="srow">
-          <div className="txt">
-            <div className="t">Theme</div>
-            <div className="s">{state.auto ? 'Following system' : BUILTIN[state.theme].name}</div>
-          </div>
-          <div className="ctrl">
-            <Segmented
-              className="txt"
-              value={BUILTIN_THEMES.findIndex((x) => x.id === state.theme)}
-              onChange={(i, e) => onChangeTheme(BUILTIN_THEMES[i].id, e)}
-              items={BUILTIN_THEMES.map((x) => ({ label: x.label }))}
-            />
-          </div>
-        </div>
-
-        <div className="srow">
-          <div className="txt">
-            <div className="t">Style</div>
-          </div>
-          <div className="ctrl">
-            <Segmented
-              className="txt"
-              value={STYLES.findIndex((x) => x.id === state.style)}
-              onChange={(i, e) => onChangeStyle(STYLES[i].id, e)}
-              items={STYLES.map((x) => ({ label: x.label }))}
-            />
-          </div>
-        </div>
-
-        <div className="row">
-          <Icon name="palette" />
-          <div className="txt">
-            <div className="t">Match system theme</div>
-          </div>
-          <Switch checked={state.auto} onChange={onToggleAuto} label="Match system theme" />
-        </div>
-
         <div className="row">
           <Icon name="eq" />
           <div className="txt">
@@ -117,9 +59,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             label="Native song colors"
           />
         </div>
-      </div>
 
-      <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
         <button type="button" className="row press" onClick={onOpenLangPicker}>
           <Icon name="language" />
           <div className="txt">
@@ -151,7 +91,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </div>
 
-      <div className="group" style={{ '--i': 3 } as React.CSSProperties}>
+      <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
         <button type="button" className="row press" onClick={() => onNavigate('update')}>
           <Icon name="update" />
           <div className="txt">

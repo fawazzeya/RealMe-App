@@ -1,13 +1,18 @@
 package com.fawazzeya.realme;
 
+import android.bluetooth.BluetoothA2dp;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHeadset;
 import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.Manifest;
 import android.os.Build;
 import android.provider.Settings;
@@ -93,6 +98,10 @@ public class EarbudScannerPlugin extends Plugin {
                     payload.put("connected", false);
                 } else if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(action)) {
                     payload.put("connected", true);
+                } else if (BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)
+                        || BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED.equals(action)) {
+                    int state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, BluetoothProfile.STATE_DISCONNECTED);
+                    payload.put("connected", state == BluetoothProfile.STATE_CONNECTED);
                 }
                 notifyListeners("deviceChanged", payload);
             }
@@ -102,6 +111,8 @@ public class EarbudScannerPlugin extends Plugin {
         filter.addAction(ACTION_BATTERY_LEVEL_CHANGED);
         filter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
         filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+        filter.addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
+        filter.addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED);
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -268,10 +279,40 @@ public class EarbudScannerPlugin extends Plugin {
         try {
             Method m = d.getClass().getMethod("isConnected");
             Object res = m.invoke(d);
-            return res instanceof Boolean && (Boolean) res;
-        } catch (Exception ignored) {
-            return false;
-        }
+            if (res instanceof Boolean && (Boolean) res) {
+                return true;
+            }
+        } catch (Exception ignored) {}
+
+        // Public API fallback: check active Bluetooth audio outputs via AudioManager
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                String targetMac = safeAddress(d);
+                String targetName = safeName(d);
+                AudioDeviceInfo[] outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                for (AudioDeviceInfo info : outputs) {
+                    int type = info.getType();
+                    boolean isBt = type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                        || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                            && (type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                                || type == AudioDeviceInfo.TYPE_BLE_SPEAKER));
+                    if (!isBt) continue;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        String addr = info.getAddress();
+                        if (addr != null && !addr.isEmpty() && targetMac != null && addr.equalsIgnoreCase(targetMac)) {
+                            return true;
+                        }
+                    }
+                    CharSequence product = info.getProductName();
+                    if (product != null && targetName != null && product.toString().equalsIgnoreCase(targetName)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
     }
 
     private int getDeviceBattery(BluetoothDevice d) {

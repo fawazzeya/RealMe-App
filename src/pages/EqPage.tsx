@@ -65,8 +65,7 @@ export const EqPage: React.FC<EqPageProps> = ({
     ? state.sc.eqBands
     : freqs.map((_, i) => state.gains[i] ?? 0);
 
-  const isCustomOppo = !isSc && !(state.eqPreset in recommended);
-  const locked = !isSc && !isCustomOppo && state.eqPreset !== 'Custom';
+  const locked = false;
 
   const svgH = 180;
   const svgW = 600;
@@ -113,9 +112,7 @@ export const EqPage: React.FC<EqPageProps> = ({
           <div className="sub">
             {isSc
               ? '8-band Soundcore EQ · -12 to +12 dB'
-              : locked
-                ? `Preset: ${state.eqPreset} — pick a custom slot to drag bands`
-                : `Editing: ${state.eqPreset}`}
+              : `Editing: ${state.eqPreset} · drag any band to tune`}
           </div>
         </div>
         {isSc && (
@@ -153,7 +150,15 @@ export const EqPage: React.FC<EqPageProps> = ({
               const barTop = Math.min(pct, 50);
               const barH = Math.abs(pct - 50);
               return (
-                <div key={hz} className="band">
+                <div
+                  key={hz}
+                  className="band"
+                  onPointerDown={(e) => {
+                    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                    setDragging(i);
+                    setFromPointer(i, e.clientY);
+                  }}
+                >
                   <div className="rail" />
                   <div className="bar" style={{ top: `${barTop}%`, height: `${barH}%` }} />
                   <span className="val">{fmtVal(v)}</span>
@@ -162,10 +167,10 @@ export const EqPage: React.FC<EqPageProps> = ({
                     className="knob"
                     style={{ top: `calc(${pct}% - 9px)` }}
                     aria-label={`${formatHzShort(hz)} Hz gain ${fmtVal(v)} dB`}
-                    disabled={locked}
                     onPointerDown={(e) => {
-                      if (locked) return;
-                      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                      e.stopPropagation();
+                      const bandEl = e.currentTarget.parentElement;
+                      bandEl?.setPointerCapture(e.pointerId);
                       setDragging(i);
                       setFromPointer(i, e.clientY);
                     }}
