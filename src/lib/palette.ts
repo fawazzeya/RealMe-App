@@ -95,9 +95,9 @@ export function tonal(seed: number) {
 }
 
 export const BUILTIN: Record<'oled' | 'dark' | 'white', { name: string } & PaletteTokens> = {
-  oled: { name: 'OLED Black', bg: 0x000000, card: 0x000000, accent: 0xd71920, text: 0xffffff, text2: 0x9b9b9b, outline: 0x2e2e30 },
-  dark: { name: 'Classic Dark', bg: 0x121214, card: 0x232327, accent: 0xd71920, text: 0xffffff, text2: 0xa0a0a5, outline: 0x34343a },
-  white: { name: 'White', bg: 0xececf0, card: 0xffffff, accent: 0xd71920, text: 0x17171a, text2: 0x6a6a72, outline: 0xdcdce2 },
+  oled: { name: 'OLED Black', bg: 0x000000, card: 0x141416, accent: 0xffc915, text: 0xffffff, text2: 0x9b9ba3, outline: 0x26262a },
+  dark: { name: 'Classic Dark', bg: 0x121214, card: 0x1c1c20, accent: 0xffc915, text: 0xffffff, text2: 0xa0a0a8, outline: 0x2d2d34 },
+  white: { name: 'Light', bg: 0xf6f7f9, card: 0xffffff, accent: 0xffc915, text: 0x141414, text2: 0x6b7280, outline: 0xe5e7eb },
 };
 
 export function wallpaperTokens(id: 'oled' | 'dark' | 'white', seed: number): PaletteTokens {
@@ -117,7 +117,7 @@ export const GLASS_BGS: Array<{ id: string; name: string; blobs: number[] | null
   { id: 'none', name: 'None', blobs: null },
 ];
 
-export const QUICK_COLORS = [0xd71920, 0xff9f0a, 0x30d158, 0x0a84ff, 0xbf5af2];
+export const QUICK_COLORS = [0xffc915, 0xd71920, 0x10b981, 0x0a84ff, 0xbf5af2];
 
 export const WALLS = [
   {
@@ -229,11 +229,14 @@ export function applyPalette(
   const [lt, dk] = lum(p.text) > lum(p.bg) ? [p.text, p.bg] : [p.bg, p.text];
   const onAccent = contrast(lt, p.accent) >= 3 || contrast(lt, p.accent) >= contrast(dk, p.accent) ? lt : dk;
   const track = light ? blend(p.outline, p.text, 0.14) : blend(p.outline, p.text, 0.06);
-  const container = blend(
-    blend(p.card, p.text, !light && lum(p.card) < 0.005 ? 0.09 : 0),
-    p.accent,
-    light ? 0.05 : 0.08
-  );
+  const container =
+    style === 'material'
+      ? p.card
+      : blend(
+          blend(p.card, p.text, !light && lum(p.card) < 0.005 ? 0.09 : 0),
+          p.accent,
+          light ? 0.05 : 0.08
+        );
 
   set('--knob', knobDataUri(hex(p.accent)));
   set('--bg', hex(p.bg));
@@ -242,7 +245,14 @@ export function applyPalette(
   set('--track', hex(track));
   set('--thumb-off', light ? hex(p.card) : rgba(p.text, 0.9));
   set('--container', hex(container));
-  set('--tonal', hex(blend(container, p.accent, light ? 0.18 : 0.28)));
+  set('--tray-bg', light ? '#ECEEEF' : '#1E1E22');
+  set('--tonal', hex(blend(container, p.accent, light ? 0.22 : 0.24)));
+  set('--art-case-top', light ? '#FFFFFF' : '#323238');
+  set('--art-case-bot', light ? '#E6E8EC' : '#1A1A1E');
+  set('--art-bud-top', light ? '#FFFFFF' : '#F4F4F5');
+  set('--art-bud-bot', light ? '#D7DBE2' : '#A1A1AA');
+  set('--art-stroke', light ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.12)');
+  set('--card-shadow', light ? '0 10px 30px -10px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.03)' : '0 12px 32px -12px rgba(0,0,0,0.45)');
 
   if (glass) {
     set('--text', light ? '#14152b' : '#ffffff');

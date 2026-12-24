@@ -1,13 +1,39 @@
 import React from 'react';
 import { Icon } from '../components/Icon';
+import { Segmented } from '../components/Segmented';
 import { Switch } from '../components/Switch';
+import { BUILTIN } from '../lib/palette';
 import { ANC_CONN_OPTS, LANGS } from '../lib/strings';
-import { AppState, PageId } from '../lib/types';
+import { AppState, AppStyle, BuiltinTheme, PageId } from '../lib/types';
+
+const STYLES: Array<{ id: AppStyle; label: string }> = [
+  { id: 'material', label: 'Material' },
+  { id: 'quickbuds', label: 'QuickBuds' },
+  { id: 'pixel', label: 'Pixel' },
+  { id: 'glass', label: 'Glass' },
+];
+
+const BUILTIN_THEMES: Array<{ id: BuiltinTheme; label: string }> = [
+  { id: 'oled', label: 'OLED' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'white', label: 'White' },
+];
 
 interface SettingsPageProps {
   state: AppState;
+  nativeMedia: {
+    native: boolean;
+    hasPermission: boolean;
+    title: string;
+    artist: string;
+  };
   onUpdate: (patch: Partial<AppState>, logMsg?: string) => void;
   onNavigate: (page: PageId) => void;
+  onChangeTheme: (theme: BuiltinTheme, ev: React.MouseEvent<HTMLButtonElement>) => void;
+  onChangeStyle: (style: AppStyle, ev: React.MouseEvent<HTMLButtonElement>) => void;
+  onToggleAuto: () => void;
+  onToggleSongColors: () => void;
+  onOpenNotificationAccess: () => void;
   onOpenLangPicker: () => void;
   onOpenAncConnPicker: () => void;
   onOpenKnownIssues: () => void;
@@ -15,13 +41,27 @@ interface SettingsPageProps {
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   state,
+  nativeMedia,
   onUpdate,
   onNavigate,
+  onChangeTheme,
+  onChangeStyle,
+  onToggleAuto,
+  onToggleSongColors,
+  onOpenNotificationAccess,
   onOpenLangPicker,
   onOpenAncConnPicker,
   onOpenKnownIssues,
 }) => {
   const ancConnLabel = ANC_CONN_OPTS.find(([k]) => k === state.ancOnConnect)?.[1] || "Keep earbuds' mode";
+
+  const songColorSubtitle = !nativeMedia.native
+    ? 'Works in Android APK with your music apps'
+    : !nativeMedia.hasPermission
+      ? 'Tap to grant Notification Access'
+      : nativeMedia.title
+        ? `Now: ${nativeMedia.title}${nativeMedia.artist ? ` · ${nativeMedia.artist}` : ''}`
+        : 'Waiting for music playback';
 
   return (
     <div className="page narrow enter" data-page="settings">
@@ -32,15 +72,69 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </div>
 
       <div className="group" style={{ '--i': 1 } as React.CSSProperties}>
-        <button type="button" className="row press" onClick={() => onNavigate('appearance')}>
+        <div className="srow">
+          <div className="txt">
+            <div className="t">Theme</div>
+            <div className="s">{state.auto ? 'Following system' : BUILTIN[state.theme].name}</div>
+          </div>
+          <div className="ctrl">
+            <Segmented
+              className="txt"
+              value={BUILTIN_THEMES.findIndex((x) => x.id === state.theme)}
+              onChange={(i, e) => onChangeTheme(BUILTIN_THEMES[i].id, e)}
+              items={BUILTIN_THEMES.map((x) => ({ label: x.label }))}
+            />
+          </div>
+        </div>
+
+        <div className="srow">
+          <div className="txt">
+            <div className="t">Style</div>
+          </div>
+          <div className="ctrl">
+            <Segmented
+              className="txt"
+              value={STYLES.findIndex((x) => x.id === state.style)}
+              onChange={(i, e) => onChangeStyle(STYLES[i].id, e)}
+              items={STYLES.map((x) => ({ label: x.label }))}
+            />
+          </div>
+        </div>
+
+        <div className="row">
           <Icon name="palette" />
           <div className="txt">
-            <div className="t">Appearance</div>
-            <div className="s">Style, theme &amp; song colors</div>
+            <div className="t">Match system theme</div>
           </div>
-          <Icon name="chev" className="ch" />
-        </button>
+          <Switch checked={state.auto} onChange={onToggleAuto} label="Match system theme" />
+        </div>
 
+        {nativeMedia.native && !nativeMedia.hasPermission ? (
+          <button type="button" className="row press" onClick={onOpenNotificationAccess}>
+            <Icon name="eq" />
+            <div className="txt">
+              <div className="t">Native song colors</div>
+              <div className="s">{songColorSubtitle}</div>
+            </div>
+            <Icon name="chev" className="ch" />
+          </button>
+        ) : (
+          <div className="row">
+            <Icon name="eq" />
+            <div className="txt">
+              <div className="t">Native song colors</div>
+              <div className="s">{songColorSubtitle}</div>
+            </div>
+            <Switch
+              checked={state.colorMode === 'song'}
+              onChange={onToggleSongColors}
+              label="Native song colors"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
         <button type="button" className="row press" onClick={onOpenLangPicker}>
           <Icon name="language" />
           <div className="txt">
@@ -72,7 +166,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       </div>
 
-      <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
+      <div className="group" style={{ '--i': 3 } as React.CSSProperties}>
         <button type="button" className="row press" onClick={() => onNavigate('update')}>
           <Icon name="update" />
           <div className="txt">

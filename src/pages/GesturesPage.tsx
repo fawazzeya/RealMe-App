@@ -15,6 +15,7 @@ const SC_ACTION_LABELS: Record<string, string> = {
   volDown: 'Volume down',
   assistant: 'Voice assistant',
   noiseMode: 'Ambient sound',
+  adaptive: 'Adaptive',
   gameMode: 'Game mode',
 };
 
@@ -132,7 +133,7 @@ export const GesturesPage: React.FC<GesturesPageProps> = ({
   const idleRows = OPPO_GESTURE_ROWS.filter((r) => r.section === 'idle');
   const callRows = OPPO_GESTURE_ROWS.filter((r) => r.section === 'call');
   const holdSummary = state.holdCycle
-    .map((k) => (k === 'off' ? 'Off' : k === 'anc' ? 'ANC' : 'Transparency'))
+    .map((k) => (k === 'off' ? 'Off' : k === 'anc' ? 'ANC' : k === 'adaptive' ? 'Adaptive' : 'Transparency'))
     .join(' / ');
 
   return (

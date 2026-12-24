@@ -8,15 +8,7 @@ import {
   ModelEntry,
   SOUNDCORE_MODELS,
 } from '../lib/models';
-import { findAudio, playPreviewTone } from '../lib/audio';
-import {
-  computeRadarFromStops,
-  formatAxisHz,
-  GOLDEN_AXES,
-  GOLDEN_LOUD_STOP,
-  GOLDEN_START_STOP,
-  GOLDEN_STOPS,
-} from '../lib/goldenSound';
+import { findAudio } from '../lib/audio';
 import { getKnownIssues } from '../lib/knownIssues';
 import { DetectedBluetoothDevice, matchModelByBluetoothName, openSystemBluetoothSettings, scanPairedEarphones } from '../lib/earbudScanner';
 import { AppStyle } from '../lib/types';
@@ -513,153 +505,6 @@ export const FitTestDialog: React.FC<FitTestDialogProps> = ({ open, styleMode, w
   );
 };
 
-/* ============ Hearing Test Dialog (Golden Sound 25-stop) ============ */
-interface HearingTestDialogProps {
-  open: boolean;
-  styleMode: AppStyle;
-  onClose: () => void;
-  onSaveProfile: (name: string, left: number[], right: number[]) => void;
-}
-
-export const HearingTestDialog: React.FC<HearingTestDialogProps> = ({
-  open,
-  styleMode,
-  onClose,
-  onSaveProfile,
-}) => {
-  const [step, setStep] = useState(0); // 0 intro, 1..12 tones (0..5 L, 6..11 R), 13 name
-  const [stopVal, setStopVal] = useState(GOLDEN_START_STOP);
-  const [stopsL, setStopsL] = useState<number[]>(() => GOLDEN_AXES.map(() => GOLDEN_START_STOP));
-  const [stopsR, setStopsR] = useState<number[]>(() => GOLDEN_AXES.map(() => GOLDEN_START_STOP));
-  const [profileName, setProfileName] = useState('');
-
-  useEffect(() => {
-    if (open) {
-      setStep(0);
-      setStopVal(GOLDEN_START_STOP);
-      setStopsL(GOLDEN_AXES.map(() => GOLDEN_START_STOP));
-      setStopsR(GOLDEN_AXES.map(() => GOLDEN_START_STOP));
-      setProfileName(`Scan ${new Date().toLocaleDateString()}`);
-    }
-  }, [open]);
-
-  const toneIdx = step - 1;
-  const side: 'L' | 'R' = toneIdx < 6 ? 'L' : 'R';
-  const axisIdx = toneIdx % 6;
-  const freq = GOLDEN_AXES[axisIdx] ?? 1000;
-
-  const nextTone = () => {
-    if (side === 'L') {
-      const next = [...stopsL];
-      next[axisIdx] = stopVal;
-      setStopsL(next);
-    } else {
-      const next = [...stopsR];
-      next[axisIdx] = stopVal;
-      setStopsR(next);
-    }
-    setStopVal(GOLDEN_START_STOP);
-    setStep((s) => s + 1);
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} title="Hearing test" size="md" styleMode={styleMode}>
-      {step === 0 && (
-        <>
-          <div className="prose" style={{ textAlign: 'center' }}>
-            We will step through 6 frequencies for your left ear and 6 for your right ear. Slide the bar until you can just barely hear each tone.
-          </div>
-          <div className="acts two">
-            <button type="button" className="btn press" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="button" className="btn pri press" onClick={() => setStep(1)}>
-              Begin test
-            </button>
-          </div>
-        </>
-      )}
-
-      {step >= 1 && step <= 12 && (
-        <>
-          <div className="s" style={{ textAlign: 'center' }}>
-            {side === 'L' ? 'Left ear' : 'Right ear'} · Tone {axisIdx + 1} of 6 · {formatAxisHz(freq)}
-          </div>
-          <div className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="t">Volume stop {stopVal + 1} / {GOLDEN_STOPS.length}</span>
-              <span className="mono">{GOLDEN_STOPS[stopVal]} dB</span>
-            </div>
-            <input
-              type="range"
-              className="range"
-              min={0}
-              max={GOLDEN_STOPS.length - 1}
-              step={1}
-              value={stopVal}
-              style={{ '--p': `${(stopVal / (GOLDEN_STOPS.length - 1)) * 100}%` } as React.CSSProperties}
-              onChange={(e) => setStopVal(Number(e.target.value))}
-              aria-label="Tone level"
-            />
-            {stopVal >= GOLDEN_LOUD_STOP && (
-              <div className="s" style={{ color: '#f59e0b' }}>
-                High volume level — lower slightly if uncomfortable.
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <button type="button" className="btn press" onClick={() => playPreviewTone(freq, stopVal, side)}>
-                <Icon name="volume" />
-                <span>Play tone</span>
-              </button>
-            </div>
-          </div>
-          <div className="acts two">
-            <button type="button" className="btn press" onClick={() => setStep((s) => Math.max(0, s - 1))}>
-              Back
-            </button>
-            <button type="button" className="btn pri press" onClick={nextTone}>
-              {step === 12 ? 'Finish tones' : 'Next'}
-            </button>
-          </div>
-        </>
-      )}
-
-      {step === 13 && (
-        <>
-          <div className="s" style={{ textAlign: 'center' }}>
-            Name this hearing profile to save it to your library.
-          </div>
-          <input
-            type="text"
-            className="field"
-            maxLength={24}
-            value={profileName}
-            onChange={(e) => setProfileName(e.target.value)}
-            placeholder="Profile name"
-            aria-label="Profile name"
-          />
-          <div className="acts two">
-            <button type="button" className="btn press" onClick={onClose}>
-              Discard
-            </button>
-            <button
-              type="button"
-              className="btn pri press"
-              onClick={() => {
-                const name = profileName.trim() || 'New scan';
-                onSaveProfile(name, computeRadarFromStops(stopsL), computeRadarFromStops(stopsR));
-                onClose();
-              }}
-            >
-              Save profile
-            </button>
-          </div>
-        </>
-      )}
-    </Modal>
-  );
-};
-
 /* ============ Personalized ANC Dialog ============ */
 interface PersonalizedAncDialogProps {
   open: boolean;
@@ -969,9 +814,14 @@ export const EarbudDetectDialog: React.FC<EarbudDetectDialogProps> = ({
               <div className="group opts scroll">
                 {scan.devices.map((d) => {
                   const matched = matchModelByBluetoothName(d.name);
+                  const batParts: string[] = [];
+                  if (d.batteryL != null) batParts.push(`L ${d.batteryL}%`);
+                  if (d.batteryC != null) batParts.push(`Case ${d.batteryC}%`);
+                  if (d.batteryR != null) batParts.push(`R ${d.batteryR}%`);
+                  if (batParts.length === 0 && d.battery != null) batParts.push(`${d.battery}%`);
                   const meta = [
                     d.connected ? 'Connected' : 'Paired',
-                    d.battery != null ? `${d.battery}%` : null,
+                    batParts.length > 0 ? batParts.join(' · ') : 'Battery N/A',
                     matched ? `Matches ${matched.name}` : d.mac,
                   ]
                     .filter(Boolean)

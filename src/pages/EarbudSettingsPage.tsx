@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { EarbudsArt } from '../components/EarbudsArt';
 import { Icon } from '../components/Icon';
 import { Switch } from '../components/Switch';
 import { ModelCapabilities, ModelEntry } from '../lib/models';
@@ -9,6 +10,11 @@ interface EarbudSettingsPageProps {
   state: AppState;
   model: ModelEntry;
   caps: ModelCapabilities;
+  onBack?: () => void;
+  onSetAnc?: (mode: number) => void;
+  onToggleSwitch?: (key: 'll' | 'hq' | 'sp' | 'wind' | 'hp' | 'dual' | 'wearAuto' | 'bass') => void;
+  onToggleConnect?: () => void;
+  onDetectEarphones?: () => void;
   onOpenModelPicker: () => void;
   onOpenFind: () => void;
   onOpenFit: () => void;
@@ -26,6 +32,11 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
   state,
   model,
   caps,
+  onBack,
+  onSetAnc,
+  onToggleSwitch,
+  onToggleConnect,
+  onDetectEarphones,
   onOpenModelPicker,
   onOpenFind,
   onOpenFit,
@@ -47,28 +58,163 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
     setNewDev('');
   };
 
+  const batValues = [state.battery.L, state.battery.R].filter((v): v is number => v != null);
+  const topBatteryPct = batValues.length
+    ? Math.round(batValues.reduce((a, b) => a + b, 0) / batValues.length)
+    : null;
+  const specBadge = caps.hasAnc ? (caps.bestHiResCodec ? `${caps.bestHiResCodec} · ANC` : 'Active ANC') : caps.bestHiResCodec || 'Hi-Fi Audio';
+  const isConnected = state.conn === 'on';
+
+  const noiseModes = [
+    { id: 1, icon: 'anc', label: 'ANC', enabled: caps.ancModes[1] },
+    { id: 2, icon: 'adaptive', label: 'Adaptive', enabled: caps.ancModes[2] },
+    { id: 3, icon: 'transp', label: 'Transparency', enabled: caps.ancModes[3] },
+    { id: 0, icon: 'off', label: 'Off', enabled: caps.ancModes[0] },
+  ].filter((m) => m.enabled);
+
+  const renderScreen3Header = () => (
+    <div className="rm-detail-hero">
+      {/* Screen 3 top row: Back arrow + green battery indicator pill */}
+      <div className="rm-detail-top">
+        <button
+          type="button"
+          className="rm-circle-btn press"
+          onClick={onBack || onOpenModelPicker}
+          aria-label="Back to My Buds"
+          title="Back"
+        >
+          <Icon name="back" />
+        </button>
+
+        <span style={{ flex: 1 }} />
+
+        <div className="rm-top-bat" aria-label={topBatteryPct != null ? `Battery ${topBatteryPct}%` : 'Battery unavailable'}>
+          <span className="rm-top-bat-pct">{topBatteryPct != null ? `${topBatteryPct}%` : '–'}</span>
+          <span className="rm-top-bat-pill">
+            <span
+              className="rm-top-bat-fill"
+              style={{
+                width: `${topBatteryPct ?? 0}%`,
+                background: topBatteryPct != null && topBatteryPct <= 20 ? '#EF4444' : '#22C55E',
+              }}
+            />
+          </span>
+        </div>
+      </div>
+
+      {/* Screen 3 title, tagline, spec chip + dramatic floating earbuds */}
+      <div className="rm-detail-grid">
+        <div className="rm-detail-copy">
+          <button type="button" className="rm-detail-title press" onClick={onOpenModelPicker} title="Switch earbud model">
+            <span>{model.name}</span>
+          </button>
+          <div className="rm-detail-sub">Pro Sound, Pro Silence</div>
+          <span className="rm-spec-tag">{specBadge}</span>
+        </div>
+
+        <div className="rm-detail-art">
+          <EarbudsArt
+            connected={isConnected}
+            oneButton={caps.oneButton}
+            brandLabel={model.brand}
+            variant="hero"
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderControlSheetTop = () => (
+    <div className="card rm-sheet" style={{ '--i': 1 } as React.CSSProperties}>
+      {caps.hasAnc && noiseModes.length > 0 && onSetAnc && (
+        <>
+          <div className="rm-sheet-lbl">Noise Control</div>
+          <div
+            className="rm-s3-modes"
+            style={{ gridTemplateColumns: `repeat(${noiseModes.length}, minmax(0, 1fr))` }}
+          >
+            {noiseModes.map((mode) => {
+              const active = state.anc === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  className={`rm-s3-mode press${active ? ' active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => onSetAnc(mode.id)}
+                >
+                  <span className="rm-s3-circle">
+                    <Icon name={mode.icon} />
+                  </span>
+                  <span className="rm-s3-txt">{mode.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="rm-sheet-div" />
+        </>
+      )}
+
+      {caps.hasAnc && caps.ancModes[2] && onSetAnc && (
+        <div className="rm-sheet-row">
+          <div className="txt">
+            <div className="t">Smart Adaptive ANC</div>
+          </div>
+          <span className="rm-sheet-state">{state.anc === 2 ? 'On' : 'Off'}</span>
+          <Switch
+            checked={state.anc === 2}
+            onChange={() => onSetAnc(state.anc === 2 ? 1 : 2)}
+            label="Smart Adaptive ANC"
+          />
+        </div>
+      )}
+
+      {caps.hasGame && onToggleSwitch && (
+        <div className="rm-sheet-row">
+          <div className="txt">
+            <div className="t">Low Latency Game Mode</div>
+          </div>
+          <span className="rm-sheet-state">{state.ll ? 'On' : 'Off'}</span>
+          <Switch
+            checked={state.ll}
+            onChange={() => onToggleSwitch('ll')}
+            label="Low Latency Game Mode"
+          />
+        </div>
+      )}
+    </div>
+  );
+
+  const renderBottomCta = () => (
+    <div className="rm-detail-cta-row">
+      <button
+        type="button"
+        className="rm-yellow-cta press"
+        onClick={isConnected ? onToggleConnect : onDetectEarphones || onToggleConnect}
+      >
+        <span>{isConnected ? 'Disconnect Earbuds' : 'Detect & Connect Earbuds'}</span>
+        <span className="rm-yellow-cta-ic">
+          <Icon name={isConnected ? 'power' : 'devices'} />
+        </span>
+      </button>
+    </div>
+  );
+
   if (caps.isSoundcore) {
     const sc = state.sc;
     const sw = sc.switches;
-    const cycleCount = [sc.cycle.anc, sc.cycle.transparency, sc.cycle.normal].filter(Boolean).length;
+    const cycleCount = [sc.cycle.anc, sc.cycle.adaptive, sc.cycle.transparency, sc.cycle.normal].filter(Boolean).length;
     const setSw = (k: keyof typeof sw, label: string) =>
       onUpdateSc({ switches: { ...sw, [k]: !sw[k] } }, `Soundcore ${label}: ${!sw[k] ? 'on' : 'off'}`);
 
     return (
-      <div className="page enter" data-page="earbud">
-        <div className="ph" style={{ '--i': 0 } as React.CSSProperties}>
-          <div className="grow">
-            <h2>Earbud settings</h2>
-            <div className="sub">{model.name} · Soundcore</div>
-          </div>
-          <button type="button" className="btn press" onClick={onOpenModelPicker}>
-            Switch model
-          </button>
-        </div>
+      <div className="page enter rm-detail-page" data-page="earbud">
+        {renderScreen3Header()}
+        {renderControlSheetTop()}
 
-        <div className="tiles" style={{ '--i': 1 } as React.CSSProperties}>
+        <div className="tiles" style={{ '--i': 2 } as React.CSSProperties}>
           <button type="button" className="card tile press" onClick={onOpenFind}>
-            <Icon name="find" />
+            <span className="rm-row-ic"><Icon name="find" /></span>
             <div className="txt">
               <div className="t">Find my earbuds</div>
               <div className="s">2400 Hz stepped alert tone</div>
@@ -76,7 +222,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
             <Icon name="chev" className="ch" />
           </button>
           <button type="button" className="card tile press" onClick={onOpenScCycle}>
-            <Icon name="anc" />
+            <span className="rm-row-ic"><Icon name="anc" /></span>
             <div className="txt">
               <div className="t">Noise cycle rule</div>
               <div className="s">{cycleCount} modes enabled</div>
@@ -85,10 +231,10 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
           </button>
         </div>
 
-        <div className="lbl" style={{ '--i': 2 } as React.CSSProperties}>Ambient sound</div>
-        <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
+        <div className="rm-section-lbl" style={{ paddingLeft: 4 }}>Ambient sound</div>
+        <div className="group rm-quick-group" style={{ '--i': 2 } as React.CSSProperties}>
           <div className="row">
-            <Icon name="transp" />
+            <span className="rm-row-ic"><Icon name="transp" /></span>
             <div className="txt">
               <div className="t">Wind noise reduction</div>
               <div className="s">Suppress wind gusts automatically</div>
@@ -96,7 +242,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
             <Switch checked={sc.windNoise} onChange={() => onUpdateSc({ windNoise: !sc.windNoise })} label="Wind noise reduction" />
           </div>
           <div className="row">
-            <Icon name="adaptive" />
+            <span className="rm-row-ic"><Icon name="adaptive" /></span>
             <div className="txt">
               <div className="t">Environment detection</div>
               <div className="s">Adapt noise cancellation to surroundings</div>
@@ -108,7 +254,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
             />
           </div>
           <div className="row">
-            <Icon name="smart" />
+            <span className="rm-row-ic"><Icon name="smart" /></span>
             <div className="txt">
               <div className="t">Real-time adaptive ANC</div>
               <div className="s">Continuously track ear canal leakage</div>
@@ -121,36 +267,18 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
           </div>
         </div>
 
-        <div className="lbl" style={{ '--i': 3 } as React.CSSProperties}>Tones and alerts</div>
-        <div className="group" style={{ '--i': 3 } as React.CSSProperties}>
-          <div className="row">
-            <div className="txt"><div className="t">Touch tone</div></div>
-            <Switch checked={sw.touchTone} onChange={() => setSw('touchTone', 'touch tone')} label="Touch tone" />
-          </div>
-          <div className="row">
-            <div className="txt"><div className="t">Wearing tone</div></div>
-            <Switch checked={sw.wearingTone} onChange={() => setSw('wearingTone', 'wearing tone')} label="Wearing tone" />
-          </div>
-          <div className="row">
-            <div className="txt"><div className="t">Low battery prompt</div></div>
-            <Switch checked={sw.lowBattery} onChange={() => setSw('lowBattery', 'low battery prompt')} label="Low battery prompt" />
-          </div>
-          <div className="row">
-            <div className="txt"><div className="t">Voice prompt</div></div>
-            <Switch checked={sw.voicePrompt} onChange={() => setSw('voicePrompt', 'voice prompt')} label="Voice prompt" />
-          </div>
-          <div className="row">
-            <div className="txt"><div className="t">Touch lock</div></div>
-            <Switch checked={sw.touchLock} onChange={() => setSw('touchLock', 'touch lock')} label="Touch lock" />
-          </div>
-          <div className="row">
-            <div className="txt"><div className="t">Side tone (calls)</div></div>
-            <Switch checked={sw.sideTone} onChange={() => setSw('sideTone', 'side tone')} label="Side tone" />
-          </div>
+        <div className="rm-section-lbl" style={{ paddingLeft: 4 }}>Tones and alerts</div>
+        <div className="group rm-quick-group" style={{ '--i': 3 } as React.CSSProperties}>
+          <div className="row"><div className="txt"><div className="t">Touch tone</div></div><Switch checked={sw.touchTone} onChange={() => setSw('touchTone', 'touch tone')} label="Touch tone" /></div>
+          <div className="row"><div className="txt"><div className="t">Wearing tone</div></div><Switch checked={sw.wearingTone} onChange={() => setSw('wearingTone', 'wearing tone')} label="Wearing tone" /></div>
+          <div className="row"><div className="txt"><div className="t">Low battery prompt</div></div><Switch checked={sw.lowBattery} onChange={() => setSw('lowBattery', 'low battery prompt')} label="Low battery prompt" /></div>
+          <div className="row"><div className="txt"><div className="t">Voice prompt</div></div><Switch checked={sw.voicePrompt} onChange={() => setSw('voicePrompt', 'voice prompt')} label="Voice prompt" /></div>
+          <div className="row"><div className="txt"><div className="t">Touch lock</div></div><Switch checked={sw.touchLock} onChange={() => setSw('touchLock', 'touch lock')} label="Touch lock" /></div>
+          <div className="row"><div className="txt"><div className="t">Side tone (calls)</div></div><Switch checked={sw.sideTone} onChange={() => setSw('sideTone', 'side tone')} label="Side tone" /></div>
         </div>
 
-        <div className="lbl" style={{ '--i': 4 } as React.CSSProperties}>Power and safety</div>
-        <div className="group" style={{ '--i': 4 } as React.CSSProperties}>
+        <div className="rm-section-lbl" style={{ paddingLeft: 4 }}>Power and safety</div>
+        <div className="group rm-quick-group" style={{ '--i': 4 } as React.CSSProperties}>
           <div className="row">
             <div className="txt">
               <div className="t">Auto power off</div>
@@ -158,7 +286,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
             </div>
             <select
               className="sel"
-              style={{ width: 130 }}
+              style={{ width: 112 }}
               value={sc.autoOff.index}
               onChange={(e) => onUpdateSc({ autoOff: { ...sc.autoOff, index: Number(e.target.value) } })}
               aria-label="Auto power off timer"
@@ -221,8 +349,8 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
           </div>
         </div>
 
-        <div className="lbl" style={{ '--i': 5 } as React.CSSProperties}>Case lights</div>
-        <div className="group" style={{ '--i': 5 } as React.CSSProperties}>
+        <div className="rm-section-lbl" style={{ paddingLeft: 4 }}>Case lights</div>
+        <div className="group rm-quick-group" style={{ '--i': 5 } as React.CSSProperties}>
           <div className="row">
             <div className="txt"><div className="t">LED lights</div></div>
             <div className="chips">
@@ -249,37 +377,32 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
           </div>
         </div>
 
-        <div className="group" style={{ '--i': 6 } as React.CSSProperties}>
+        <div className="group rm-quick-group" style={{ '--i': 6 } as React.CSSProperties}>
           <button type="button" className="row press" onClick={onOpenFirmware}>
-            <Icon name="info" />
+            <span className="rm-row-ic"><Icon name="info" /></span>
             <div className="txt">
-              <div className="t">Firmware & serial</div>
+              <div className="t">Firmware &amp; serial</div>
               <div className="s">FW {state.firmware} · {sc.serial}</div>
             </div>
             <Icon name="chev" className="ch" />
           </button>
         </div>
+
+        {renderBottomCta()}
       </div>
     );
   }
 
   return (
-    <div className="page enter" data-page="earbud">
-      <div className="ph" style={{ '--i': 0 } as React.CSSProperties}>
-        <div className="grow">
-          <h2>Earbud settings</h2>
-          <div className="sub">{model.name}</div>
-        </div>
-        <button type="button" className="btn press" onClick={onOpenModelPicker}>
-          Change model
-        </button>
-      </div>
+    <div className="page enter rm-detail-page" data-page="earbud">
+      {renderScreen3Header()}
+      {renderControlSheetTop()}
 
       {(caps.hasFind || caps.hasFit) && (
-        <div className="tiles" style={{ '--i': 1 } as React.CSSProperties}>
+        <div className="tiles" style={{ '--i': 2 } as React.CSSProperties}>
           {caps.hasFind && (
             <button type="button" className="card tile press" onClick={onOpenFind}>
-              <Icon name="find" />
+              <span className="rm-row-ic"><Icon name="find" /></span>
               <div className="txt">
                 <div className="t">Find my earbuds</div>
                 <div className="s">Play an alert tone</div>
@@ -289,7 +412,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
           )}
           {caps.hasFit && (
             <button type="button" className="card tile press" onClick={onOpenFit}>
-              <Icon name="earbud" />
+              <span className="rm-row-ic"><Icon name="earbud" /></span>
               <div className="txt">
                 <div className="t">Earbud fit test</div>
                 <div className="s">Check ear tip seal</div>
@@ -300,10 +423,10 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
         </div>
       )}
 
-      <div className="group" style={{ '--i': 2 } as React.CSSProperties}>
+      <div className="group rm-quick-group" style={{ '--i': 2 } as React.CSSProperties}>
         {caps.hasWear && (
           <div className="row">
-            <Icon name="earbud" />
+            <span className="rm-row-ic"><Icon name="earbud" /></span>
             <div className="txt">
               <div className="t">Auto play / pause</div>
               <div className="s">Pause when you remove an earbud</div>
@@ -317,7 +440,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
         )}
 
         <div className="row">
-          <Icon name="volume" />
+          <span className="rm-row-ic"><Icon name="volume" /></span>
           <div className="txt">
             <div className="t">Alert volume</div>
             <div className="s">Level {state.alertVol} / 10</div>
@@ -337,7 +460,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
 
         {caps.hasTapLevel && (
           <div className="row">
-            <Icon name="tap1" />
+            <span className="rm-row-ic"><Icon name="tap1" /></span>
             <div className="txt">
               <div className="t">Tap sensitivity</div>
               <div className="s wrapok">
@@ -361,7 +484,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
 
         {caps.hasPersonalAnc && (
           <button type="button" className="row press" onClick={onOpenPnc}>
-            <Icon name="anc" />
+            <span className="rm-row-ic"><Icon name="anc" /></span>
             <div className="txt">
               <div className="t">Personalized noise cancellation</div>
               <div className="s">{state.pncOn ? 'Calibrated and enabled' : 'Not calibrated yet'}</div>
@@ -412,27 +535,21 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
 
         {caps.hasFindPhone && (
           <div className="row">
-            <div className="txt">
-              <div className="t">Find phone by tapping earbuds</div>
-            </div>
+            <div className="txt"><div className="t">Find phone by tapping earbuds</div></div>
             <Switch checked={state.findPhone} onChange={() => onUpdate({ findPhone: !state.findPhone })} label="Find phone" />
           </div>
         )}
 
         {caps.hasLostReminder && (
           <div className="row">
-            <div className="txt">
-              <div className="t">Lost earbud reminder</div>
-            </div>
+            <div className="txt"><div className="t">Lost earbud reminder</div></div>
             <Switch checked={state.lostReminder} onChange={() => onUpdate({ lostReminder: !state.lostReminder })} label="Lost reminder" />
           </div>
         )}
 
         {caps.hasAutoAnswer && (
           <div className="row">
-            <div className="txt">
-              <div className="t">Auto answer incoming calls</div>
-            </div>
+            <div className="txt"><div className="t">Auto answer incoming calls</div></div>
             <Switch checked={state.autoAnswer} onChange={() => onUpdate({ autoAnswer: !state.autoAnswer })} label="Auto answer" />
           </div>
         )}
@@ -441,7 +558,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
       {caps.hasDual && (
         <div className={`card dualw ${state.dual ? '' : 'off'}`} style={{ '--i': 3 } as React.CSSProperties}>
           <div className="row">
-            <Icon name="devices" />
+            <span className="rm-row-ic"><Icon name="devices" /></span>
             <div className="txt">
               <div className="t">{caps.isTriple ? 'Triple connection' : 'Dual connection'}</div>
               <div className="s">Manage paired devices</div>
@@ -489,7 +606,7 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
               <input
                 type="text"
                 className="field"
-                style={{ height: 30, fontSize: 12 }}
+                style={{ height: 34, fontSize: 12.5 }}
                 placeholder="Add paired device..."
                 value={newDev}
                 onChange={(e) => setNewDev(e.target.value)}
@@ -505,16 +622,18 @@ export const EarbudSettingsPage: React.FC<EarbudSettingsPageProps> = ({
         </div>
       )}
 
-      <div className="group" style={{ '--i': 4 } as React.CSSProperties}>
+      <div className="group rm-quick-group" style={{ '--i': 4 } as React.CSSProperties}>
         <button type="button" className="row press" onClick={onOpenFirmware}>
-          <Icon name="info" />
+          <span className="rm-row-ic"><Icon name="info" /></span>
           <div className="txt">
-            <div className="t">Firmware & device info</div>
+            <div className="t">Firmware &amp; device info</div>
             <div className="s">Version {state.firmware} · {model.id}</div>
           </div>
           <Icon name="chev" className="ch" />
         </button>
       </div>
+
+      {renderBottomCta()}
     </div>
   );
 };

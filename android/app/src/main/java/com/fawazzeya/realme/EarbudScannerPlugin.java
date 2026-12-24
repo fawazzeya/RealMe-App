@@ -1,12 +1,14 @@
 package com.fawazzeya.realme;
 
-import android.Manifest;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.Manifest;
 import android.os.Build;
 import android.provider.Settings;
 
@@ -21,6 +23,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
 
@@ -34,6 +37,92 @@ import java.util.Set;
     }
 )
 public class EarbudScannerPlugin extends Plugin {
+
+    // Android BluetoothDevice hidden metadata keys (API 29+)
+    private static final int METADATA_UNTETHERED_LEFT_BATTERY = 10;
+    private static final int METADATA_UNTETHERED_RIGHT_BATTERY = 11;
+    private static final int METADATA_UNTETHERED_CASE_BATTERY = 12;
+
+    private static final String ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED";
+    private static final String EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL";
+
+    private BroadcastReceiver btReceiver;
+
+    @Override
+    public void load() {
+        super.load();
+        registerBluetoothReceiver();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        super.handleOnDestroy();
+        if (btReceiver != null) {
+            try {
+                getContext().unregisterReceiver(btReceiver);
+            } catch (Exception ignored) {}
+            btReceiver = null;
+        }
+    }
+
+    private void registerBluetoothReceiver() {
+        if (btReceiver != null) return;
+        btReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null || intent.getAction() == null) return;
+                String action = intent.getAction();
+                BluetoothDevice device = getDeviceExtra(intent);
+                if (device == null) return;
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    getPermissionState("bluetooth") != PermissionState.GRANTED) {
+                    return;
+                }
+
+                String name = safeName(device);
+                if (name == null || name.trim().isEmpty()) return;
+
+                JSObject payload = buildDeviceObject(device, name);
+                if (ACTION_BATTERY_LEVEL_CHANGED.equals(action)) {
+                    int extraLevel = intent.getIntExtra(EXTRA_BATTERY_LEVEL, -1);
+                    if (extraLevel >= 0 && extraLevel <= 100 && payload.isNull("battery")) {
+                        payload.put("battery", extraLevel);
+                    }
+                } else if (BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action)) {
+                    payload.put("connected", false);
+                } else if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(action)) {
+                    payload.put("connected", true);
+                }
+                notifyListeners("deviceChanged", payload);
+            }
+        };
+
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(ACTION_BATTERY_LEVEL_CHANGED);
+        filter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
+        filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                getContext().registerReceiver(btReceiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                getContext().registerReceiver(btReceiver, filter);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @SuppressWarnings("deprecation")
+    private BluetoothDevice getDeviceExtra(Intent intent) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                return intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class);
+            }
+            return intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
     @PluginMethod
     public void getPairedDevices(PluginCall call) {
@@ -86,21 +175,7 @@ public class EarbudScannerPlugin extends Plugin {
                         if (name == null || name.trim().isEmpty()) {
                             continue;
                         }
-                        boolean isAudio = isAudioDevice(d, name);
-                        boolean connected = isDeviceConnected(d);
-                        int battery = getDeviceBattery(d);
-
-                        JSObject obj = new JSObject();
-                        obj.put("name", name);
-                        obj.put("mac", d.getAddress());
-                        obj.put("isAudio", isAudio);
-                        obj.put("connected", connected);
-                        if (battery >= 0 && battery <= 100) {
-                            obj.put("battery", battery);
-                        } else {
-                            obj.put("battery", JSObject.NULL);
-                        }
-                        list.put(obj);
+                        list.put(buildDeviceObject(d, name));
                     }
                 }
             }
@@ -116,6 +191,26 @@ public class EarbudScannerPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Bluetooth scan failed: " + e.getMessage());
         }
+    }
+
+    private JSObject buildDeviceObject(BluetoothDevice d, String name) {
+        boolean isAudio = isAudioDevice(d, name);
+        boolean connected = isDeviceConnected(d);
+        int battery = getDeviceBattery(d);
+        int batteryL = getMetadataBattery(d, METADATA_UNTETHERED_LEFT_BATTERY);
+        int batteryR = getMetadataBattery(d, METADATA_UNTETHERED_RIGHT_BATTERY);
+        int batteryC = getMetadataBattery(d, METADATA_UNTETHERED_CASE_BATTERY);
+
+        JSObject obj = new JSObject();
+        obj.put("name", name);
+        obj.put("mac", safeAddress(d));
+        obj.put("isAudio", isAudio);
+        obj.put("connected", connected);
+        obj.put("battery", (battery >= 0 && battery <= 100) ? battery : JSObject.NULL);
+        obj.put("batteryL", (batteryL >= 0 && batteryL <= 100) ? batteryL : JSObject.NULL);
+        obj.put("batteryR", (batteryR >= 0 && batteryR <= 100) ? batteryR : JSObject.NULL);
+        obj.put("batteryC", (batteryC >= 0 && batteryC <= 100) ? batteryC : JSObject.NULL);
+        return obj;
     }
 
     @PluginMethod
@@ -135,6 +230,14 @@ public class EarbudScannerPlugin extends Plugin {
             return d.getName();
         } catch (SecurityException e) {
             return null;
+        }
+    }
+
+    private String safeAddress(BluetoothDevice d) {
+        try {
+            return d.getAddress();
+        } catch (SecurityException e) {
+            return "";
         }
     }
 
@@ -177,6 +280,22 @@ public class EarbudScannerPlugin extends Plugin {
             Object res = m.invoke(d);
             if (res instanceof Integer) {
                 return (Integer) res;
+            }
+        } catch (Exception ignored) {}
+        return -1;
+    }
+
+    private int getMetadataBattery(BluetoothDevice d, int key) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return -1;
+        try {
+            Method m = d.getClass().getMethod("getMetadata", int.class);
+            Object res = m.invoke(d, key);
+            if (res instanceof byte[]) {
+                String str = new String((byte[]) res, StandardCharsets.UTF_8).trim();
+                if (!str.isEmpty()) {
+                    int val = Integer.parseInt(str);
+                    if (val >= 0 && val <= 100) return val;
+                }
             }
         } catch (Exception ignored) {}
         return -1;

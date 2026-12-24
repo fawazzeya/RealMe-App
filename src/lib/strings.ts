@@ -104,6 +104,7 @@ export const OPPO_GESTURE_ACTIONS: Record<string, string> = {
   game: 'Game mode',
   switchdev: 'Switch devices',
   anc: 'ANC',
+  adaptive: 'Adaptive',
   vol: 'Volume control',
   off: 'Off',
   answer: 'Answer / end call',
@@ -118,11 +119,11 @@ export const OPPO_GESTURE_ROWS: Array<{
   section: 'idle' | 'call';
   isHold?: boolean;
 }> = [
-  { id: 0, icon: 'tap1', label: 'Single tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc'], section: 'idle' },
-  { id: 1, icon: 'tap2', label: 'Double tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc'], section: 'idle' },
-  { id: 2, icon: 'tap3', label: 'Triple tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc'], section: 'idle' },
+  { id: 0, icon: 'tap1', label: 'Single tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
+  { id: 1, icon: 'tap2', label: 'Double tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
+  { id: 2, icon: 'tap3', label: 'Triple tap', options: ['none', 'play', 'prev', 'next', 'assist', 'game', 'switchdev', 'anc', 'adaptive'], section: 'idle' },
   { id: 3, icon: 'slide', label: 'Slide', options: ['vol', 'none'], section: 'idle' },
-  { id: 4, icon: 'hold', label: 'Hold', options: ['off', 'anc', 'assist'], section: 'idle', isHold: true },
+  { id: 4, icon: 'hold', label: 'Hold', options: ['off', 'anc', 'adaptive', 'assist'], section: 'idle', isHold: true },
   { id: 5, icon: 'tap2', label: 'Double tap', options: ['none', 'answer'], section: 'call' },
   { id: 6, icon: 'hold', label: 'Long hold', options: ['none', 'decline'], section: 'call' },
 ];

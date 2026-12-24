@@ -3,14 +3,11 @@ import { PalettePreset } from './palette';
 export type AppStyle = 'material' | 'quickbuds' | 'pixel' | 'glass';
 export type ColorMode = 'wallpaper' | 'accent' | 'palette' | 'song';
 export type BuiltinTheme = 'oled' | 'dark' | 'white';
-export type ViewMode = 'window' | 'tray';
 export type PageId =
   | 'overview'
   | 'eq'
-  | 'hearing'
   | 'gestures'
   | 'earbud'
-  | 'appearance'
   | 'settings'
   | 'update'
   | 'privacy'
@@ -26,13 +23,6 @@ export interface DualDeviceItem {
   name: string;
   mac: string;
   connected: boolean;
-}
-
-export interface HearingProfileItem {
-  id: string;
-  name: string;
-  left: number[]; // 6 values (0..10)
-  right: number[]; // 6 values (0..10)
 }
 
 export interface PacketLogEntry {
@@ -51,7 +41,7 @@ export interface SoundcoreState {
   windNoise: boolean;
   environmentDetection: boolean;
   realTimeAdaptive: boolean;
-  cycle: { anc: boolean; transparency: boolean; normal: boolean };
+  cycle: { anc: boolean; transparency: boolean; normal: boolean; adaptive?: boolean };
   eqPreset: number; // 0..21 or 0xFEFE for custom
   eqBands: number[]; // 8 bands, -120..120 (tenths of dB)
   buttonsHalf: 'both' | 'alone';
@@ -99,8 +89,7 @@ export interface TestFeatureRow {
 }
 
 export interface AppState {
-  // Appearance & view
-  view: ViewMode;
+  // Appearance
   page: PageId;
   style: AppStyle;
   theme: BuiltinTheme;
@@ -114,8 +103,6 @@ export interface AppState {
   glassBg: string;
   wall: number;
   recentColors: number[];
-  songId: string;
-  songReactive: boolean;
 
   // Connection & device
   conn: ConnStatus;
@@ -151,15 +138,9 @@ export interface AppState {
   eqCustomGains: Record<string, number[]>;
   gains: number[];
 
-  // Hearing profile
-  showL: boolean;
-  showR: boolean;
-  hearingProfiles: HearingProfileItem[];
-  activeHearingId: string | null;
-
   // Gestures (OPPO)
   gest: { L: string[]; R: string[] };
-  holdCycle: string[]; // ['off','anc','transp']
+  holdCycle: string[]; // ['off','anc','adaptive','transp']
   bothHoldGame: boolean;
   callGest: { answer: boolean; decline: boolean };
 
@@ -186,7 +167,6 @@ export interface AppState {
   qsCard: boolean;
   qsWinStyle: boolean;
   popup: boolean;
-  panelCorner: number;
   hideOldBattery: boolean;
   devtools: boolean;
   count: boolean;

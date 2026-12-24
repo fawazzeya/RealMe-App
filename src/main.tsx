@@ -4,7 +4,13 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import './index.css';
 
-registerSW({ immediate: true });
+if (import.meta.env.PROD) {
+  registerSW({ immediate: true });
+} else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then((regs) => {
+    regs.forEach((reg) => reg.unregister());
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

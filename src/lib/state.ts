@@ -1,6 +1,6 @@
 import { AppState, PacketLogEntry, SoundcoreState } from './types';
 
-export const STORAGE_KEY = 'qb-web-state-v1';
+export const STORAGE_KEY = 'qb-web-state-v2';
 
 export function randomInstallId(): string {
   const bytes = new Uint8Array(8);
@@ -21,7 +21,7 @@ export const DEFAULT_SOUNDCORE: SoundcoreState = {
   windNoise: true,
   environmentDetection: true,
   realTimeAdaptive: true,
-  cycle: { anc: true, transparency: true, normal: true },
+  cycle: { anc: true, transparency: true, normal: true, adaptive: true },
   eqPreset: 0,
   eqBands: [0, 0, 0, 0, 0, 0, 0, 0],
   buttonsHalf: 'both',
@@ -63,22 +63,19 @@ export const DEFAULT_SOUNDCORE: SoundcoreState = {
 
 export function createDefaultState(): AppState {
   return {
-    view: 'window',
     page: 'overview',
-    style: 'glass',
-    theme: 'oled',
-    auto: true,
-    autoDark: 'oled',
+    style: 'material',
+    theme: 'white',
+    auto: false,
+    autoDark: 'dark',
     colorMode: 'song',
-    accent: null,
+    accent: 0xffc915,
     presets: [],
     activePreset: null,
     editTok: 2,
     glassBg: 'none',
     wall: 0,
     recentColors: [],
-    songId: 'midnight-drift',
-    songReactive: true,
 
     conn: 'on',
     model: '065414', // OnePlus Buds 4
@@ -110,23 +107,11 @@ export function createDefaultState(): AppState {
     eqCustomGains: { GoodEQ: [-1, -1, 1, 3, 2, 6] },
     gains: [-1, -1, 1, 3, 2, 6],
 
-    showL: true,
-    showR: true,
-    hearingProfiles: [
-      {
-        id: 'hp-default',
-        name: 'Default scan',
-        left: [8.5, 9.0, 8.0, 8.5, 4.5, 8.0],
-        right: [7.8, 7.2, 7.0, 8.8, 6.2, 7.0],
-      },
-    ],
-    activeHearingId: 'hp-default',
-
     gest: {
       L: ['none', 'play', 'prev', 'vol', 'anc', 'answer', 'decline'],
       R: ['none', 'play', 'next', 'vol', 'anc', 'answer', 'decline'],
     },
-    holdCycle: ['off', 'anc', 'transp'],
+    holdCycle: ['off', 'anc', 'adaptive', 'transp'],
     bothHoldGame: false,
     callGest: { answer: true, decline: true },
 
@@ -154,7 +139,6 @@ export function createDefaultState(): AppState {
     qsCard: true,
     qsWinStyle: true,
     popup: false,
-    panelCorner: 0,
     hideOldBattery: false,
     devtools: false,
     count: true,
@@ -193,7 +177,7 @@ export function loadState(): AppState {
           alone: { ...def.sc.buttons.alone, ...(saved.sc?.buttons?.alone || {}) },
         },
       },
-      view: 'window',
+      page: (saved.page as string) === 'appearance' ? 'settings' : (saved.page as string) === 'hearing' ? 'overview' : (saved.page || def.page),
     };
   } catch {
     return def;

@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, PluginListenerHandle, registerPlugin } from '@capacitor/core';
 import { ALL_MODELS, ModelEntry } from './models';
 
 export interface DetectedBluetoothDevice {
@@ -7,6 +7,9 @@ export interface DetectedBluetoothDevice {
   isAudio: boolean;
   connected: boolean;
   battery: number | null;
+  batteryL: number | null;
+  batteryR: number | null;
+  batteryC: number | null;
 }
 
 export interface ScanResult {
@@ -25,6 +28,10 @@ interface EarbudScannerNative {
     devices: DetectedBluetoothDevice[];
   }>;
   openBluetoothSettings(): Promise<void>;
+  addListener(
+    eventName: 'deviceChanged',
+    listenerFunc: (device: DetectedBluetoothDevice) => void
+  ): Promise<PluginListenerHandle>;
 }
 
 const EarbudScanner = registerPlugin<EarbudScannerNative>('EarbudScanner');
@@ -60,6 +67,20 @@ export async function scanPairedEarphones(): Promise<ScanResult> {
   };
 }
 
+export async function subscribeDeviceChanges(
+  onChange: (device: DetectedBluetoothDevice) => void
+): Promise<(() => void) | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const handle = await EarbudScanner.addListener('deviceChanged', onChange);
+    return () => {
+      handle.remove().catch(() => {});
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function openSystemBluetoothSettings(): Promise<void> {
   if (!isNativeAndroid()) return;
   try {
@@ -77,18 +98,15 @@ export function matchModelByBluetoothName(btName: string): ModelEntry | null {
   const n = normalize(btName);
   if (!n) return null;
 
-  // 1. Exact normalized match
   const exact = ALL_MODELS.find((m) => normalize(m.name) === n);
   if (exact) return exact;
 
-  // 2. Substring match (prefer longest matching model name)
   const contains = ALL_MODELS.filter((m) => {
     const mn = normalize(m.name);
     return mn.length >= 5 && (n.includes(mn) || mn.includes(n));
   }).sort((a, b) => b.name.length - a.name.length);
   if (contains[0]) return contains[0];
 
-  // 3. Token overlap scoring
   const tokens = new Set(n.split(' ').filter((t) => t.length >= 2));
   let best: { model: ModelEntry; score: number } | null = null;
   for (const m of ALL_MODELS) {
